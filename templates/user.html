@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ .username }} - StudyDebt</title>
+</head>
+<body>
+  <main>
+    <div>
+      <section>
+        <p>Profile</p>
+        <h1>@{{ .username }}</h1>
+        <p>Current debt</p>
+        <p id="debtValue">{{ .debt }}h</p>
+
+        {{ if .is_owner }}
+        <div>
+          <label>Adjust debt (+/- hours)</label>
+          <div>
+            <input id="debtAdjustInput" type="number" value="1">
+            <button id="adjustDebtBtn" type="button">Apply</button>
+          </div>
+
+          <label>Studied for (hours)</label>
+          <div>
+            <input id="studiedInput" type="number" min="1" value="1">
+            <button id="studiedBtn" type="button">Log study</button>
+          </div>
+
+          <a href="/{{ .username }}/edit">Edit profile</a>
+          <a href="/{{ .username }}/password">Change password</a>
+          <p id="status"></p>
+        </div>
+        {{ end }}
+
+        <a href="/">Back to home</a>
+      </section>
+
+      <section>
+        <h2>Study activity</h2>
+        <p>Last 20 weeks</p>
+
+        <div>
+          <div>
+            {{ range .activity_weeks }}
+            <div>
+              {{ range . }}
+              <div
+                title="{{ .Date }}: {{ .Hours }}h"
+              ></div>
+              {{ end }}
+            </div>
+            {{ end }}
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  {{ if .is_owner }}
+  <script>
+    const csrfToken = "{{ .csrf_token }}";
+
+    async function postJson(url, payload) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "request failed");
+      }
+      return data;
+    }
+
+    const debtValueEl = document.getElementById("debtValue");
+    const statusEl = document.getElementById("status");
+
+    document.getElementById("adjustDebtBtn").addEventListener("click", async () => {
+      try {
+        const amount = parseInt(document.getElementById("debtAdjustInput").value, 10);
+        const data = await postJson("/api/debt", { amount });
+        debtValueEl.textContent = `${data.debt}h`;
+        statusEl.textContent = data.message;
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById("studiedBtn").addEventListener("click", async () => {
+      try {
+        const hours = parseInt(document.getElementById("studiedInput").value, 10);
+        const data = await postJson("/api/study", { hours });
+        debtValueEl.textContent = `${data.debt}h`;
+        statusEl.textContent = data.message;
+        location.reload();
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    });
+  </script>
+  {{ end }}
+</body>
+</html>
