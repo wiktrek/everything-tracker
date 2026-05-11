@@ -1,0 +1,31 @@
+import type { PublicProfileResponse, SessionResponse, Tracker, TrackerEntry } from "../lib/types";
+import { requestJson } from "./api";
+
+export function sessionQueryOptions() {
+  return {
+    queryKey: ["session"],
+    queryFn: () => requestJson<SessionResponse>("/api/session"),
+  };
+}
+
+export function trackersQueryOptions(includeArchived = false) {
+  return {
+    queryKey: ["trackers", includeArchived],
+    queryFn: () => requestJson<{ trackers: Tracker[] }>(`/api/trackers${includeArchived ? "?include_archived=true" : ""}`),
+  };
+}
+
+export function publicProfileQueryOptions(username: string | null) {
+  return {
+    queryKey: ["public-profile", username],
+    queryFn: () => requestJson<PublicProfileResponse>(`/api/profiles/${encodeURIComponent(username ?? "")}`),
+    enabled: Boolean(username),
+  };
+}
+
+export function trackerEntriesQueryOptions(trackerId: number, limit = 8) {
+  return {
+    queryKey: ["entries", trackerId, limit],
+    queryFn: () => requestJson<{ entries: TrackerEntry[] }>(`/api/trackers/${trackerId}/entries?limit=${limit}`),
+  };
+}

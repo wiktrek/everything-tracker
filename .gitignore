@@ -1,2 +1,4 @@
-app
+frontend/node_modules
+backend/.env
+backend/web/dist
 .env
