@@ -23,10 +23,9 @@ export function Dashboard(props: {
       <div class="grid gap-6 lg:grid-cols-[1.08fr_0.92fr]">
         <div class="rounded-3xl border border-slate-200 bg-white/80 p-6 shadow-[0_20px_60px_-35px_rgba(15,23,42,0.35)]">
           <p class="text-xs uppercase tracking-[0.28em] text-slate-500">Trackers</p>
-          <h1 class="mt-3 text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">Your tracking center.</h1>
+          <h1 class="mt-3 text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">Overview.</h1>
           <p class="mt-4 max-w-2xl text-sm leading-6 text-slate-600">
-            Keep the current state readable, review entries without digging, and move quickly between tracker setup,
-            graphs, and exports.
+            Keep the current state readable, review entries without digging, and move quickly between tracker setup, trends, and exports.
           </p>
           <div class="mt-6 flex flex-wrap gap-3 text-sm">
             <span class="rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-slate-700">@{props.user.username}</span>
@@ -42,10 +41,9 @@ export function Dashboard(props: {
         <div class="grid gap-4">
           <div class="rounded-3xl border border-slate-200 bg-slate-950 p-6 text-white shadow-[0_20px_60px_-35px_rgba(15,23,42,0.5)]">
             <p class="text-xs uppercase tracking-[0.28em] text-slate-400">Add tracker</p>
-            <h2 class="mt-3 text-2xl font-semibold tracking-tight">Start a new metric</h2>
+            <h2 class="mt-3 text-2xl font-semibold tracking-tight">Create a tracker</h2>
             <p class="mt-2 text-sm leading-6 text-slate-300">
-              Use a preset or build a tracker from scratch. The form keeps the common fields visible and does not bury the
-              defaults.
+              Use a preset or build one from scratch. The form keeps the common fields visible.
             </p>
             <A href="/trackers/new" class="mt-5 inline-flex rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 shadow-sm">
               New tracker
@@ -54,8 +52,8 @@ export function Dashboard(props: {
 
           <div class="rounded-3xl border border-slate-200 bg-white/80 p-6 shadow-sm">
             <p class="text-xs uppercase tracking-[0.28em] text-slate-500">Graphs</p>
-            <h2 class="mt-2 text-xl font-semibold tracking-tight text-slate-950">Review trends fast</h2>
-            <p class="mt-2 text-sm leading-6 text-slate-600">Jump into visual summaries for current values, momentum, and recent activity.</p>
+            <h2 class="mt-2 text-xl font-semibold tracking-tight text-slate-950">Open trends</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-600">See current values, recent movement, and activity at a glance.</p>
             <A href="/graphs" class="mt-5 inline-flex rounded-2xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">
               Open graphs
             </A>
@@ -68,7 +66,7 @@ export function Dashboard(props: {
           <div>
             <p class="text-xs uppercase tracking-[0.28em] text-slate-500">Your trackers</p>
             <h2 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
-              {props.trackers.length === 0 ? "No trackers yet" : `${props.trackers.length} active trackers`}
+              {props.trackers.length === 0 ? "No trackers yet" : `${props.trackers.length} trackers`}
             </h2>
           </div>
           <A href="/trackers/new" class="rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">

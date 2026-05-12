@@ -26,7 +26,7 @@ export function Topbar(props: { user?: User; onLogout: () => void }) {
           </span>
           <span class="grid leading-tight">
             <span class="text-sm font-semibold tracking-tight text-slate-900">Everything Tracker</span>
-            <span class="text-xs text-slate-500">Personal metrics, cleaned up</span>
+            <span class="text-xs text-slate-500">Trackers, graphs, exports</span>
           </span>
         </A>
 
@@ -34,13 +34,13 @@ export function Topbar(props: { user?: User; onLogout: () => void }) {
           {(user) => (
             <nav class="flex flex-wrap items-center gap-2">
               <A href="/" class={navClass("/")}>
-                Dashboard
+                Overview
               </A>
               <A href="/graphs" class={navClass("/graphs")}>
-                Graphs
+                Trends
               </A>
               <A href="/trackers/new" class={navClass("/trackers/new")}>
-                Add tracker
+                New tracker
               </A>
               <A href="/exports" class={navClass("/exports")}>
                 Exports
@@ -50,7 +50,7 @@ export function Topbar(props: { user?: User; onLogout: () => void }) {
               </A>
               <Show when={user().public}>
                 <A href={`/@${user().username}`} class={navClass(`/@${user().username}`)}>
-                  Public profile
+                  Public page
                 </A>
               </Show>
               <button
@@ -58,7 +58,7 @@ export function Topbar(props: { user?: User; onLogout: () => void }) {
                 onClick={props.onLogout}
                 class="rounded-full border border-transparent px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-200 hover:bg-white hover:text-slate-950"
               >
-                Log out
+                Sign out
               </button>
             </nav>
           )}

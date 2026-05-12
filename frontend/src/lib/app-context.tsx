@@ -44,10 +44,12 @@ export type AppContextValue = {
   deleteTracker: (trackerId: number) => void;
   loadEntries: (trackerId: number, limit?: number) => void;
   deleteEntry: (trackerId: number, entryId: number) => void;
+  logout: () => Promise<void>;
   publicProfile: Accessor<PublicProfileResponse | null>;
   publicProfileLoading: Accessor<boolean>;
   publicProfileError: Accessor<string>;
   loadPublicProfile: (username: string) => void;
+  status: Accessor<string>;
 };
 
 const AppContext = createContext<AppContextValue>();

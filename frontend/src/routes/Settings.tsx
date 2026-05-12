@@ -6,8 +6,8 @@ export default function SettingsRoute() {
   return (
     <section class="mt-2 grid gap-6 lg:grid-cols-2">
       <div class="rounded-3xl border border-slate-200 bg-white/80 p-6 shadow-sm">
-        <p class="text-xs uppercase tracking-[0.28em] text-slate-500">Settings</p>
-        <h2 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">Account visibility</h2>
+        <p class="text-xs uppercase tracking-[0.28em] text-slate-500">Profile</p>
+        <h2 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">Account details</h2>
 
         <form class="mt-5 grid gap-4" onSubmit={ctx.saveSettings}>
           <label class="grid gap-1 text-sm text-slate-600">
@@ -27,18 +27,18 @@ export default function SettingsRoute() {
               checked={ctx.settingsForm.public}
               onChange={(event) => ctx.setSettingsForm("public", event.currentTarget.checked)}
             />
-            <span>Make my tracker profile available at /@{ctx.user()?.username}</span>
+            <span>Make my profile visible at /@{ctx.user()?.username}</span>
           </label>
 
           <button class="rounded-2xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60" disabled={ctx.submitting()} type="submit">
-            Save settings
+            Save changes
           </button>
         </form>
       </div>
 
       <div class="rounded-3xl border border-slate-200 bg-white/80 p-6 shadow-sm">
-        <p class="text-xs uppercase tracking-[0.28em] text-slate-500">Password</p>
-        <h2 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">Change your password</h2>
+        <p class="text-xs uppercase tracking-[0.28em] text-slate-500">Security</p>
+        <h2 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">Change password</h2>
 
         <form class="mt-5 grid gap-4" onSubmit={ctx.changePassword}>
           <label class="grid gap-1 text-sm text-slate-600">
