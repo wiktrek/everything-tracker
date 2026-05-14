@@ -1,0 +1,6 @@
+.git
+.gitignore
+frontend/node_modules
+frontend/.output
+frontend/.vinxi
+backend/tmp

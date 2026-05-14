@@ -1,6 +1,6 @@
 import { A } from "@solidjs/router";
 import { For, Show, createMemo } from "solid-js";
-import type { EntryForm, Tracker, TrackerEntry } from "../lib/types";
+import type { Tracker, TrackerEntry } from "../lib/types";
 import {
   formatDate,
   formatDateTime,
@@ -8,14 +8,11 @@ import {
   formatValue,
   toLocalDateKey,
 } from "../lib/format";
-import { getTrackerMilestones } from "../lib/milestones";
 import { renderSummary } from "../lib/render";
 import {
   buttonGhost,
   buttonPrimary,
   cn,
-  fieldLabel,
-  inputClass,
   textMuted,
   trackerKindBadgeStyle,
   trackerKindLabel,
@@ -24,13 +21,10 @@ import {
 export function TrackerCard(props: {
   tracker: Tracker;
   tick: number;
-  form: EntryForm;
   entries?: TrackerEntry[];
   entriesOpen: boolean;
   entriesLoading: boolean;
-  submitting: boolean;
-  onFormChange: (patch: Partial<EntryForm>) => void;
-  onAddEntry: () => void;
+  onOpenEntryMenu: () => void;
   onArchive: () => void;
   onDelete: () => void;
   onToggleEntries: () => void;
@@ -56,14 +50,6 @@ export function TrackerCard(props: {
   });
 
   const loadedEntryCount = createMemo(() => (props.entries ?? []).length);
-  const nextMilestone = createMemo(() => {
-    const milestones = getTrackerMilestones(props.tracker);
-    return (
-      milestones.find((milestone) => !milestone.complete) ??
-      milestones[milestones.length - 1]
-    );
-  });
-
   return (
     <article class="group relative overflow-hidden rounded-3xl border border-(--page-border) bg-(--page-surface) shadow-[0_18px_40px_var(--page-shadow)] transition-transform hover:-translate-y-0.5 hover:border-(--page-border-soft)">
       <div
@@ -143,48 +129,11 @@ export function TrackerCard(props: {
           </Show>
         </div>
 
-        <div class="mt-3 grid gap-2 sm:grid-cols-[0.9fr_1.4fr_1.1fr_auto]">
-          <Show when={props.tracker.kind !== "elapsed"}>
-            <label class={fieldLabel}>
-              <span>Amount</span>
-              <input
-                class={cn(inputClass, "h-9")}
-                type="number"
-                step="1"
-                value={props.form.amount}
-                onInput={(event) =>
-                  props.onFormChange({ amount: event.currentTarget.value })
-                }
-              />
-            </label>
-          </Show>
-          <label class={fieldLabel}>
-            <span>Note</span>
-            <input
-              class={cn(inputClass, "h-9")}
-              value={props.form.note}
-              onInput={(event) =>
-                props.onFormChange({ note: event.currentTarget.value })
-              }
-              placeholder="Optional"
-            />
-          </label>
-          <label class={fieldLabel}>
-            <span>Date &amp; time</span>
-            <input
-              class={cn(inputClass, "h-9")}
-              type="datetime-local"
-              value={props.form.effectiveDate}
-              onInput={(event) =>
-                props.onFormChange({ effectiveDate: event.currentTarget.value })
-              }
-            />
-          </label>
+        <div class="mt-3">
           <button
             class={cn(buttonPrimary, "h-9 px-3")}
-            disabled={props.submitting}
             type="button"
-            onClick={props.onAddEntry}
+            onClick={props.onOpenEntryMenu}
           >
             {props.tracker.kind === "elapsed" ? "Mark event" : "Add entry"}
           </button>
@@ -205,27 +154,6 @@ export function TrackerCard(props: {
             </p>
           </Show>
         </div>
-
-        <Show when={nextMilestone()}>
-          {(milestone) => (
-            <div class="mt-3 rounded-xl border border-(--page-border) bg-(--page-surface-muted) px-3 py-2">
-              <div class="flex items-center justify-between gap-3">
-                <p class="text-xs font-semibold uppercase tracking-[0.12em] text-(--page-text-muted)">
-                  Milestone
-                </p>
-                <span class="text-[11px] text-(--page-text-muted)">
-                  {Math.round(milestone().progress * 100)}%
-                </span>
-              </div>
-              <p class="mt-1 text-sm font-medium text-(--page-text)">
-                {milestone().label}
-              </p>
-              <p class="mt-1 text-xs text-(--page-text-soft)">
-                {milestone().detail}
-              </p>
-            </div>
-          )}
-        </Show>
 
         <Show when={props.entriesOpen}>
           <Show

@@ -14,13 +14,25 @@ Run the backend
 cd backend
 go run .
 ```
+
+## Run with Docker (app + Postgres)
+```bash
+docker compose up --build
+```
+
+The app is available on `http://localhost:8080`.
+
+Default Docker DB connection:
+- `DB_URL=postgres://tracker:tracker@db:5432/tracker?sslmode=disable`
+
+Before using outside local development, change `AUTH_COOKIE_SECRET` in `docker-compose.yml` to a long random value (32+ characters).
 # Todo:
 - [x] fix exports
 - [x] fix public profiles
+- [x] docker
 - [ ] refactor the code
 - [ ] keybinds
 - [ ] tags
 - [ ] mobile
-
-
+- [ ] cache'ing
 [Color palette](https://www.realtimecolors.com/?colors=f5f1ef-100c0a-c7b3a3-5a623c-89a46a&fonts=Inter-Inter)

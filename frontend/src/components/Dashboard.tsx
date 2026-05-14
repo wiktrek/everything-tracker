@@ -19,6 +19,8 @@ import {
   buttonPrimary,
   buttonSecondary,
   cn,
+  fieldLabel,
+  inputClass,
   pageTitle,
   sectionKicker,
   shellPanel,
@@ -58,9 +60,18 @@ export function Dashboard(props: {
     {},
   );
   const [newTrackerOpen, setNewTrackerOpen] = createSignal(false);
+  const [entryMenuTrackerId, setEntryMenuTrackerId] = createSignal<number | null>(
+    null,
+  );
+  const [checkpointMenuOpen, setCheckpointMenuOpen] = createSignal(false);
+  const [checkpointMenuTrackerId, setCheckpointMenuTrackerId] = createSignal<
+    number | null
+  >(null);
   const [timelineOpen, setTimelineOpen] = createSignal(false);
   const [checkpointInput, setCheckpointInput] = createSignal("");
-  const [customCheckpoints, setCustomCheckpoints] = createSignal<number[]>([]);
+  const [customCheckpointsByTracker, setCustomCheckpointsByTracker] = createSignal<
+    Record<number, number[]>
+  >({});
 
   const counts = createMemo(() => ({
     all: props.trackers.length,
@@ -79,29 +90,18 @@ export function Dashboard(props: {
       : props.trackers.filter((tracker) => tracker.kind === filter()),
   );
   const recentActivity = createMemo(() => props.activityItems.slice(0, 8));
-  const streakCheckpoints = createMemo(() => {
-    const values = Array.from(
-      new Set(
-        props.trackers
-          .map((tracker) => tracker.summary.event_count)
-          .filter((count) => count > 0),
-      ),
-    ).sort((left, right) => right - left);
-
-    if (values.length > 0) {
-      return values.slice(0, 6);
-    }
-    return [1, 3, 7, 14, 30, 50];
-  });
-  const activeCheckpoints = createMemo(() =>
-    customCheckpoints().length > 0 ? customCheckpoints() : streakCheckpoints(),
-  );
   const trackerCheckpointStatus = createMemo(() =>
-    props.trackers.slice(0, 6).map((tracker) => {
+    props.trackers
+      .map((tracker) => {
+      const trackerCheckpoints =
+        customCheckpointsByTracker()[tracker.id] ?? [];
+      if (trackerCheckpoints.length === 0) {
+        return null;
+      }
       const current = tracker.summary.event_count;
       const next =
-        activeCheckpoints().find((checkpoint) => checkpoint > current) ??
-        activeCheckpoints()[activeCheckpoints().length - 1] ??
+        trackerCheckpoints.find((checkpoint) => checkpoint > current) ??
+        trackerCheckpoints[trackerCheckpoints.length - 1] ??
         current;
       const complete = current >= next;
       const progress = Math.max(0, Math.min(1, current / Math.max(1, next)));
@@ -113,7 +113,9 @@ export function Dashboard(props: {
         complete,
         progress,
       };
-    }),
+    })
+      .filter((item): item is NonNullable<typeof item> => item != null)
+      .slice(0, 6),
   );
 
   onMount(() => {
@@ -121,24 +123,34 @@ export function Dashboard(props: {
       return;
     }
 
-    const stored = window.localStorage.getItem("tracker.customCheckpoints");
+    const stored = window.localStorage.getItem("tracker.customCheckpointsByTracker");
     if (!stored) {
       return;
     }
-
-    const parsed = stored
-      .split(",")
-      .map((value) => Number(value.trim()))
-      .filter((value) => Number.isFinite(value) && value > 0)
-      .map((value) => Math.round(value));
-
-    if (parsed.length === 0) {
-      return;
+    try {
+      const parsed = JSON.parse(stored) as Record<string, number[]>;
+      const normalized: Record<number, number[]> = {};
+      for (const [key, values] of Object.entries(parsed)) {
+        const trackerId = Number(key);
+        if (!Number.isFinite(trackerId) || !Array.isArray(values)) {
+          continue;
+        }
+        const unique = Array.from(
+          new Set(
+            values
+              .map((value) => Number(value))
+              .filter((value) => Number.isFinite(value) && value > 0)
+              .map((value) => Math.round(value)),
+          ),
+        ).sort((left, right) => left - right);
+        if (unique.length > 0) {
+          normalized[trackerId] = unique;
+        }
+      }
+      setCustomCheckpointsByTracker(normalized);
+    } catch {
+      window.localStorage.removeItem("tracker.customCheckpointsByTracker");
     }
-
-    const unique = Array.from(new Set(parsed)).sort((left, right) => left - right);
-    setCustomCheckpoints(unique);
-    setCheckpointInput(unique.join(", "));
   });
 
   const tabs: Array<{ id: "all" | Tracker["kind"]; label: string }> = [
@@ -197,30 +209,72 @@ export function Dashboard(props: {
     };
   }
 
-  function saveCheckpoints() {
-    const parsed = checkpointInput()
-      .split(",")
-      .map((value) => Number(value.trim()))
-      .filter((value) => Number.isFinite(value) && value > 0)
-      .map((value) => Math.round(value));
-
-    const unique = Array.from(new Set(parsed)).sort((left, right) => left - right);
-    setCustomCheckpoints(unique);
-
+  function persistCheckpoints(next: Record<number, number[]>) {
+    setCustomCheckpointsByTracker(next);
     if (typeof window === "undefined") {
       return;
     }
-
-    if (unique.length === 0) {
-      window.localStorage.removeItem("tracker.customCheckpoints");
+    if (Object.keys(next).length === 0) {
+      window.localStorage.removeItem("tracker.customCheckpointsByTracker");
       return;
     }
+    window.localStorage.setItem(
+      "tracker.customCheckpointsByTracker",
+      JSON.stringify(next),
+    );
+  }
 
-    window.localStorage.setItem("tracker.customCheckpoints", unique.join(","));
+  function openCheckpointMenu() {
+    const firstTracker = props.trackers[0];
+    setCheckpointMenuTrackerId(firstTracker ? firstTracker.id : null);
+    setCheckpointInput("");
+    setCheckpointMenuOpen(true);
+  }
+
+  function addCheckpointToTracker() {
+    const trackerId = checkpointMenuTrackerId();
+    const value = Math.round(Number(checkpointInput().trim()));
+    if (!trackerId || !Number.isFinite(value) || value <= 0) {
+      return;
+    }
+    const current = customCheckpointsByTracker()[trackerId] ?? [];
+    const nextValues = Array.from(new Set([...current, value])).sort(
+      (left, right) => left - right,
+    );
+    persistCheckpoints({
+      ...customCheckpointsByTracker(),
+      [trackerId]: nextValues,
+    });
+    setCheckpointInput("");
+  }
+
+  function removeCheckpointFromTracker(trackerId: number, value: number) {
+    const current = customCheckpointsByTracker()[trackerId] ?? [];
+    const nextValues = current.filter((item) => item !== value);
+    const next = { ...customCheckpointsByTracker() };
+    if (nextValues.length === 0) {
+      delete next[trackerId];
+    } else {
+      next[trackerId] = nextValues;
+    }
+    persistCheckpoints(next);
+  }
+
+  const entryMenuTracker = createMemo(() =>
+    props.trackers.find((tracker) => tracker.id === entryMenuTrackerId()) ?? null,
+  );
+
+  function submitEntryFromMenu() {
+    const tracker = entryMenuTracker();
+    if (!tracker) {
+      return;
+    }
+    props.onAddEntry(tracker);
+    setEntryMenuTrackerId(null);
   }
 
   return (
-    <section class="mx-auto w-full max-w-3xl px-1 py-2 sm:py-6">
+    <section class="mx-auto w-full max-w-6xl px-1 py-2 sm:py-6">
       <header class="mb-6">
         <p class={textMuted}>
           {new Date().toLocaleDateString(undefined, {
@@ -274,8 +328,38 @@ export function Dashboard(props: {
         </For>
       </div>
 
-      <div class="mt-8 space-y-5">
-        <div class="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+      <div class="mt-8 grid gap-5 lg:grid-cols-[1fr_0.85fr] lg:items-start">
+        <div class="space-y-5">
+          <Show
+            when={visibleTrackers().length > 0}
+            fallback={
+              <div class="rounded-xl border border-dashed border-(--page-border) py-16 text-center text-sm text-(--page-text-muted)">
+                Nothing tracked yet.
+              </div>
+            }
+          >
+            <For each={visibleTrackers()}>
+              {(tracker) => (
+                <TrackerCard
+                  tracker={tracker}
+                  tick={props.tick}
+                  entries={props.entriesByTracker[tracker.id]}
+                  entriesOpen={Boolean(openTrackers()[tracker.id])}
+                  entriesLoading={Boolean(entryLoading()[tracker.id])}
+                  onOpenEntryMenu={() => setEntryMenuTrackerId(tracker.id)}
+                  onArchive={() => props.onArchive(tracker.id)}
+                  onDelete={() => props.onDelete(tracker.id)}
+                  onToggleEntries={() => void toggleEntries(tracker.id)}
+                  onDeleteEntry={(entryId) =>
+                    props.onDeleteEntry(tracker.id, entryId)
+                  }
+                />
+              )}
+            </For>
+          </Show>
+        </div>
+
+        <aside class="space-y-4 lg:sticky lg:top-6">
           <div class={cn(shellPanel, "overflow-hidden")}>
             <div class="flex items-center justify-between gap-3 border-b border-(--page-border) px-4 py-4 sm:px-5">
               <div>
@@ -293,7 +377,7 @@ export function Dashboard(props: {
                   Timeline menu
                 </button>
                 <Show when={timelineOpen()}>
-                  <div class="absolute right-0 z-20 mt-2 w-[22rem] rounded-2xl border border-(--page-border) bg-(--page-surface) p-2 shadow-xl">
+                  <div class="absolute right-0 z-20 mt-2 w-88 rounded-2xl border border-(--page-border) bg-(--page-surface) p-2 shadow-xl">
                     <div class="flex items-center justify-between border-b border-(--page-border) px-2 pb-2">
                       <p class="text-xs font-semibold uppercase tracking-[0.18em] text-(--page-text-muted)">
                         Recent events
@@ -384,21 +468,15 @@ export function Dashboard(props: {
                   Checkpoint values
                 </p>
                 <p class="mt-1 text-xs text-(--page-text-soft)">
-                  Use comma-separated entry counts. Leave blank to use current streaks.
+                  Use comma-separated entry counts.
                 </p>
                 <div class="mt-2 flex gap-2">
-                  <input
-                    value={checkpointInput()}
-                    onInput={(event) => setCheckpointInput(event.currentTarget.value)}
-                    placeholder={streakCheckpoints().join(", ")}
-                    class="h-9 w-full rounded-xl border border-(--page-border) bg-(--page-surface) px-3 text-sm outline-none transition focus:border-(--accent)"
-                  />
                   <button
                     type="button"
                     class={cn(buttonSecondary, "h-9 px-3 text-xs")}
-                    onClick={saveCheckpoints}
+                    onClick={openCheckpointMenu}
                   >
-                    Save
+                    Edit checkpoints
                   </button>
                 </div>
               </div>
@@ -442,43 +520,12 @@ export function Dashboard(props: {
               </For>
               <Show when={trackerCheckpointStatus().length === 0}>
                 <div class="px-2 py-6 text-sm text-(--page-text-muted)">
-                  Create a tracker to generate checkpoints.
+                  Add custom checkpoints to show progress targets.
                 </div>
               </Show>
             </div>
           </div>
-        </div>
-
-        <Show
-          when={visibleTrackers().length > 0}
-          fallback={
-            <div class="rounded-xl border border-dashed border-(--page-border) py-16 text-center text-sm text-(--page-text-muted)">
-              Nothing tracked yet.
-            </div>
-          }
-        >
-          <For each={visibleTrackers()}>
-            {(tracker) => (
-              <TrackerCard
-                tracker={tracker}
-                tick={props.tick}
-                form={props.entryForms[tracker.id] ?? defaultEntryForm(tracker)}
-                entries={props.entriesByTracker[tracker.id]}
-                entriesOpen={Boolean(openTrackers()[tracker.id])}
-                entriesLoading={Boolean(entryLoading()[tracker.id])}
-                submitting={props.submitting}
-                onFormChange={(patch) => props.onFormChange(tracker.id, patch)}
-                onAddEntry={() => props.onAddEntry(tracker)}
-                onArchive={() => props.onArchive(tracker.id)}
-                onDelete={() => props.onDelete(tracker.id)}
-                onToggleEntries={() => void toggleEntries(tracker.id)}
-                onDeleteEntry={(entryId) =>
-                  props.onDeleteEntry(tracker.id, entryId)
-                }
-              />
-            )}
-          </For>
-        </Show>
+        </aside>
       </div>
 
       <div class="mt-8">
@@ -562,6 +609,178 @@ export function Dashboard(props: {
                     submitLabel="Create tracker"
                   />
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={entryMenuTracker()}>
+        {(tracker) => {
+          const form = () =>
+            props.entryForms[tracker().id] ?? defaultEntryForm(tracker());
+          return (
+            <div class="fixed inset-0 z-50 bg-[rgba(16,12,10,0.58)] p-4 backdrop-blur-sm">
+              <div class="mx-auto mt-6 w-full max-w-xl">
+                <div class={shellPanel}>
+                  <div class="flex items-center justify-between border-b border-(--page-border) p-5">
+                    <div>
+                      <p class={sectionKicker}>Entries</p>
+                      <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">
+                        Add entry: {tracker().name}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      class={buttonSecondary}
+                      onClick={() => setEntryMenuTrackerId(null)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div class="grid gap-3 p-5">
+                    <Show when={tracker().kind !== "elapsed"}>
+                      <label class={fieldLabel}>
+                        <span>Amount</span>
+                        <input
+                          class={cn(inputClass, "h-9")}
+                          type="number"
+                          step="1"
+                          value={form().amount}
+                          onInput={(event) =>
+                            props.onFormChange(tracker().id, {
+                              amount: event.currentTarget.value,
+                            })
+                          }
+                        />
+                      </label>
+                    </Show>
+                    <label class={fieldLabel}>
+                      <span>Note</span>
+                      <input
+                        class={cn(inputClass, "h-9")}
+                        value={form().note}
+                        onInput={(event) =>
+                          props.onFormChange(tracker().id, {
+                            note: event.currentTarget.value,
+                          })
+                        }
+                        placeholder="Optional"
+                      />
+                    </label>
+                    <label class={fieldLabel}>
+                      <span>Date &amp; time</span>
+                      <input
+                        class={cn(inputClass, "h-9")}
+                        type="datetime-local"
+                        value={form().effectiveDate}
+                        onInput={(event) =>
+                          props.onFormChange(tracker().id, {
+                            effectiveDate: event.currentTarget.value,
+                          })
+                        }
+                      />
+                    </label>
+                    <button
+                      class={cn(buttonPrimary, "h-9 px-3")}
+                      disabled={props.submitting}
+                      type="button"
+                      onClick={submitEntryFromMenu}
+                    >
+                      {tracker().kind === "elapsed" ? "Mark event" : "Add entry"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        }}
+      </Show>
+
+      <Show when={checkpointMenuOpen()}>
+        <div class="fixed inset-0 z-50 bg-[rgba(16,12,10,0.58)] p-4 backdrop-blur-sm">
+          <div class="mx-auto mt-6 w-full max-w-xl">
+            <div class={shellPanel}>
+              <div class="flex items-center justify-between border-b border-(--page-border) p-5">
+                <div>
+                  <p class={sectionKicker}>Milestones</p>
+                  <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">
+                    Side checkpoints
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  class={buttonSecondary}
+                  onClick={() => setCheckpointMenuOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+              <div class="grid gap-3 p-5">
+                <label class={fieldLabel}>
+                  <span>Tracker</span>
+                  <select
+                    class={cn(inputClass, "h-9")}
+                    value={checkpointMenuTrackerId() ?? ""}
+                    onChange={(event) =>
+                      setCheckpointMenuTrackerId(Number(event.currentTarget.value))
+                    }
+                  >
+                    <For each={props.trackers}>
+                      {(tracker) => (
+                        <option value={tracker.id}>{tracker.name}</option>
+                      )}
+                    </For>
+                  </select>
+                </label>
+                <label class={fieldLabel}>
+                  <span>Add checkpoint value</span>
+                  <input
+                    value={checkpointInput()}
+                    onInput={(event) => setCheckpointInput(event.currentTarget.value)}
+                    placeholder="e.g. 10"
+                    class={cn(inputClass, "h-9")}
+                  />
+                </label>
+                <p class="text-xs text-(--page-text-soft)">
+                  Add one value at a time for the selected tracker.
+                </p>
+                <button
+                  type="button"
+                  class={cn(buttonPrimary, "h-9 px-3")}
+                  onClick={addCheckpointToTracker}
+                >
+                  Add checkpoint
+                </button>
+                <Show when={checkpointMenuTrackerId()}>
+                  {(trackerId) => (
+                    <div class="rounded-2xl border border-(--page-border) bg-(--page-surface-muted) p-3">
+                      <p class="text-xs uppercase tracking-[0.18em] text-(--page-text-muted)">
+                        Current checkpoints
+                      </p>
+                      <div class="mt-2 flex flex-wrap gap-2">
+                        <For each={customCheckpointsByTracker()[trackerId()] ?? []}>
+                          {(value) => (
+                            <button
+                              type="button"
+                              class={cn(buttonSecondary, "h-8 px-2 text-xs")}
+                              onClick={() =>
+                                removeCheckpointFromTracker(trackerId(), value)
+                              }
+                            >
+                              {value} remove
+                            </button>
+                          )}
+                        </For>
+                        <Show when={(customCheckpointsByTracker()[trackerId()] ?? []).length === 0}>
+                          <p class="text-xs text-(--page-text-muted)">
+                            No checkpoints yet.
+                          </p>
+                        </Show>
+                      </div>
+                    </div>
+                  )}
+                </Show>
               </div>
             </div>
           </div>
