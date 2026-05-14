@@ -2,8 +2,9 @@ import { Router, type RouteSectionProps } from "@solidjs/router";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { FileRoutes } from "@solidjs/start/router";
 import { Suspense } from "solid-js";
-import { StatusBar } from "./components/StatusBar";
+import { ToastStack } from "./components/ToastStack";
 import { Topbar } from "./components/Topbar";
+import { pageWrap } from "./components/ui";
 import { AppProvider } from "./lib/app-context";
 import { createAppState } from "./lib/create-app-state";
 
@@ -14,10 +15,10 @@ function Shell(props: RouteSectionProps) {
 
   return (
     <AppProvider value={state}>
-      <div class="min-h-screen">
+      <div class="min-h-screen bg-(--page-bg) text-(--page-text)">
         <Topbar user={state.user()} onLogout={state.logout} />
-        <main class="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6">
-          <StatusBar message={state.status()} />
+        <main class={pageWrap}>
+          <ToastStack message={state.status()} />
           <Suspense>{props.children}</Suspense>
         </main>
       </div>

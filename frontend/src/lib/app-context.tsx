@@ -34,21 +34,38 @@ export type AppContextValue = {
   trackerForm: TrackerFormState;
   setTrackerForm: (key: keyof TrackerFormState, value: string) => void;
   submitAuthForm: (event: Event) => void;
-  saveSettings: (event: Event) => void;
+  saveEmail: (event: Event) => void;
+  setProfileVisibility: (isPublic: boolean) => Promise<void>;
   changePassword: (event: Event) => void;
-  createTracker: (event: Event) => void;
+  createTracker: (event: Event) => Promise<void>;
+  saveTracker: (
+    trackerId: number,
+    payload: {
+      name: string;
+      description: string;
+      kind: TrackerFormState["kind"];
+      unit: string;
+      initial_value: number;
+      default_amount: number | null;
+      increase_amount: number;
+      increase_period: number;
+      target_value: number | null;
+      color: string;
+      archived: boolean;
+    },
+  ) => Promise<void>;
   applyPreset: (key: string) => void;
   addEntry: (tracker: Tracker) => void;
   updateEntryForm: (trackerId: number, patch: Partial<EntryForm>) => void;
   archiveTracker: (trackerId: number) => void;
   deleteTracker: (trackerId: number) => void;
-  loadEntries: (trackerId: number, limit?: number) => void;
+  loadEntries: (trackerId: number, limit?: number) => Promise<void>;
   deleteEntry: (trackerId: number, entryId: number) => void;
   logout: () => Promise<void>;
   publicProfile: Accessor<PublicProfileResponse | null>;
   publicProfileLoading: Accessor<boolean>;
   publicProfileError: Accessor<string>;
-  loadPublicProfile: (username: string) => void;
+  loadPublicProfile: (username: string) => Promise<void>;
   status: Accessor<string>;
 };
 

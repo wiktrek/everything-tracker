@@ -2,7 +2,7 @@ import { useNavigate } from "@solidjs/router";
 import { createMutation, createQuery, useQueryClient } from "@tanstack/solid-query";
 import { createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { createStore } from "solid-js/store";
-import { buildEntryForms, defaultEntryForm, parseNumber } from "./trackers";
+import { defaultEntryForm, defaultUnitPreset, parseNumber, resolveTrackerUnit, syncEntryForms, toDateTimeLocalValue } from "./trackers";
 import type {
   EntryForm,
   SessionResponse,
@@ -20,6 +20,7 @@ import {
   deleteTrackerMutationFn,
   logoutMutationFn,
   saveSettingsMutationFn,
+  updateTrackerMutationFn,
 } from "../server/mutations";
 import { getErrorMessage, readCookie } from "../server/api";
 import {
@@ -33,9 +34,26 @@ import type { AppContextValue } from "./app-context";
 
 type AppState = AppContextValue;
 
+function createTrackerFormState(kind: TrackerFormState["kind"] = "balance"): TrackerFormState {
+  const unitPreset = defaultUnitPreset(kind);
+  return {
+    name: "",
+    description: "",
+    kind,
+    unitPreset,
+    unit: unitPreset,
+    initialValue: "0",
+    defaultAmount: "1",
+    increaseAmount: "0",
+    increasePeriod: "0",
+    targetValue: "",
+    color: "#ff7a59",
+  };
+}
+
 export function createAppState(): AppState {
   const [entriesByTracker, setEntriesByTracker] = createSignal<Record<number, TrackerEntry[]>>({});
-  const [authMode, setAuthMode] = createSignal<"login" | "register">("register");
+  const [authMode, setAuthMode] = createSignal<"login" | "register">("login");
   const [status, setStatus] = createSignal("");
   const [tick, setTick] = createSignal(Date.now());
   const [publicUsername, setPublicUsername] = createSignal<string | null>(null);
@@ -49,19 +67,7 @@ export function createAppState(): AppState {
     public: false,
   });
 
-  const defaultTrackerForm: TrackerFormState = {
-    name: "",
-    description: "",
-    kind: "balance",
-    unit: "hours",
-    initialValue: "0",
-    defaultAmount: "1",
-    increaseAmount: "0",
-    increasePeriod: "0",
-    targetValue: "",
-    color: "#2c5b7b",
-  };
-
+  const defaultTrackerForm = createTrackerFormState();
   const [trackerForm, setTrackerForm] = createStore({ ...defaultTrackerForm });
   const [settingsForm, setSettingsForm] = createStore({
     email: "",
@@ -122,6 +128,11 @@ export function createAppState(): AppState {
     mutationFn: deleteTrackerMutationFn,
   }));
 
+  const updateTrackerMutation = createMutation(() => ({
+    mutationFn: ({ trackerId, payload }: { trackerId: number; payload: Parameters<typeof updateTrackerMutationFn>[1] }) =>
+      updateTrackerMutationFn(trackerId, payload),
+  }));
+
   const saveSettingsMutation = createMutation(() => ({
     mutationFn: saveSettingsMutationFn,
   }));
@@ -140,6 +151,7 @@ export function createAppState(): AppState {
           archiveTrackerMutation.isPending ||
           deleteEntryMutation.isPending ||
           deleteTrackerMutation.isPending ||
+          updateTrackerMutation.isPending ||
           saveSettingsMutation.isPending ||
           changePasswordMutation.isPending,
       ),
@@ -148,6 +160,20 @@ export function createAppState(): AppState {
   onMount(() => {
     const interval = window.setInterval(() => setTick(Date.now()), 60_000);
     onCleanup(() => window.clearInterval(interval));
+
+    setEntryForms((current) => {
+      const now = toDateTimeLocalValue(new Date());
+      const next: Record<number, EntryForm> = {};
+
+      for (const tracker of trackers()) {
+        next[tracker.id] = {
+          ...(current[tracker.id] ?? defaultEntryForm(tracker)),
+          effectiveDate: now,
+        };
+      }
+
+      return next;
+    });
   });
 
   createEffect(() => {
@@ -170,7 +196,7 @@ export function createAppState(): AppState {
       return;
     }
 
-    setEntryForms(buildEntryForms(trackers()));
+    setEntryForms((current) => syncEntryForms(trackers(), current));
   });
 
   createEffect(() => {
@@ -200,7 +226,13 @@ export function createAppState(): AppState {
   }
 
   async function loadPublicProfile(username: string) {
-    setPublicUsername(username);
+    const normalized = username.trim();
+    if (!normalized) {
+      setPublicUsername(null);
+      return;
+    }
+    setPublicUsername(normalized);
+    await queryClient.invalidateQueries({ queryKey: ["public-profile", normalized] });
   }
 
   async function loadEntries(trackerId: number, limit = 8) {
@@ -264,7 +296,7 @@ export function createAppState(): AppState {
         name: trackerForm.name,
         description: trackerForm.description,
         kind: trackerForm.kind,
-        unit: trackerForm.unit,
+        unit: resolveTrackerUnit(trackerForm),
         initial_value: parseNumber(trackerForm.initialValue, 0),
         default_amount: trackerForm.defaultAmount === "" ? null : parseNumber(trackerForm.defaultAmount, 1),
         increase_amount: parseNumber(trackerForm.increaseAmount, 0),
@@ -281,6 +313,37 @@ export function createAppState(): AppState {
     }
   }
 
+  async function saveTracker(
+    trackerId: number,
+    payload: {
+      name: string;
+      description: string;
+      kind: TrackerFormState["kind"];
+      unit: string;
+      initial_value: number;
+      default_amount: number | null;
+      increase_amount: number;
+      increase_period: number;
+      target_value: number | null;
+      color: string;
+      archived: boolean;
+    },
+  ) {
+    setStatus("");
+
+    try {
+      await updateTrackerMutation.mutateAsync({
+        trackerId,
+        payload,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["tracker", trackerId] });
+      await refreshTrackers();
+      setStatus("Tracker settings saved.");
+    } catch (error) {
+      setStatus(getErrorMessage(error));
+    }
+  }
+
   async function addEntry(tracker: Tracker) {
     setStatus("");
 
@@ -289,7 +352,6 @@ export function createAppState(): AppState {
         tracker,
         form: entryForms()[tracker.id] ?? defaultEntryForm(tracker),
       });
-      await refreshTrackers();
       await loadEntries(tracker.id, 8);
       setStatus("Entry saved.");
     } catch (error) {
@@ -360,6 +422,50 @@ export function createAppState(): AppState {
     }
   }
 
+  async function saveEmail(event: Event) {
+    event.preventDefault();
+    setStatus("");
+
+    try {
+      const result = await saveSettingsMutation.mutateAsync({
+        email: settingsForm.email,
+        public: user()?.public ?? settingsForm.public,
+      });
+      queryClient.setQueryData(["session"], (current: SessionResponse | undefined) => ({
+        ...(current ?? { authenticated: true, csrf_token: "" }),
+        authenticated: true,
+        user: result.user,
+      }));
+      await refreshSession();
+      setStatus("Email updated.");
+    } catch (error) {
+      setStatus(getErrorMessage(error));
+    }
+  }
+
+  async function setProfileVisibility(isPublic: boolean) {
+    setStatus("");
+
+    try {
+      const result = await saveSettingsMutation.mutateAsync({
+        email: user()?.email ?? settingsForm.email,
+        public: isPublic,
+      });
+      queryClient.setQueryData(["session"], (current: SessionResponse | undefined) => ({
+        ...(current ?? { authenticated: true, csrf_token: "" }),
+        authenticated: true,
+        user: result.user,
+      }));
+      await refreshSession();
+      await queryClient.invalidateQueries({ queryKey: ["public-profile"] });
+      setStatus(isPublic ? "Profile is now visible." : "Profile is now private.");
+      setSettingsForm("public", isPublic);
+    } catch (error) {
+      setStatus(getErrorMessage(error));
+      throw error;
+    }
+  }
+
   async function changePassword(event: Event) {
     event.preventDefault();
     setStatus("");
@@ -387,10 +493,13 @@ export function createAppState(): AppState {
       return;
     }
 
+    const unitPreset = defaultUnitPreset(preset.kind);
+
     setTrackerForm({
       name: preset.name,
       description: preset.description,
       kind: preset.kind,
+      unitPreset,
       unit: preset.unit,
       initialValue: preset.initialValue,
       defaultAmount: preset.defaultAmount,
@@ -431,9 +540,11 @@ export function createAppState(): AppState {
     trackerForm,
     setTrackerForm: (key, value) => setTrackerForm(key, value),
     submitAuthForm,
-    saveSettings,
+    saveEmail,
+    setProfileVisibility,
     changePassword,
     createTracker,
+    saveTracker,
     applyPreset,
     addEntry,
     updateEntryForm,
@@ -441,6 +552,7 @@ export function createAppState(): AppState {
     deleteTracker,
     loadEntries,
     deleteEntry,
+    logout,
     publicProfile,
     publicProfileLoading,
     publicProfileError,

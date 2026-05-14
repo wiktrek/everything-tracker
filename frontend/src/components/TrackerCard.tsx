@@ -1,151 +1,169 @@
-import { For, Show } from "solid-js";
+import { A } from "@solidjs/router";
+import { For, Show, createMemo } from "solid-js";
 import type { EntryForm, Tracker, TrackerEntry } from "../lib/types";
-import { formatDate, formatIncreasePeriod, formatKind, formatValue } from "../lib/format";
+import { formatDate, formatDateTime, formatIncreasePeriod, formatValue, toLocalDateKey } from "../lib/format";
 import { renderSummary } from "../lib/render";
+import { buttonGhost, buttonPrimary, cn, fieldLabel, inputClass, textMuted, trackerKindBadgeStyle, trackerKindLabel } from "./ui";
 
 export function TrackerCard(props: {
   tracker: Tracker;
   tick: number;
   form: EntryForm;
   entries?: TrackerEntry[];
+  entriesOpen: boolean;
+  entriesLoading: boolean;
   submitting: boolean;
   onFormChange: (patch: Partial<EntryForm>) => void;
   onAddEntry: () => void;
   onArchive: () => void;
   onDelete: () => void;
-  onLoadEntries: () => void;
+  onToggleEntries: () => void;
   onDeleteEntry: (entryId: number) => void;
 }) {
+  const groupedEntries = createMemo(() => {
+    const list = props.entries ?? [];
+    const groups = new Map<string, TrackerEntry[]>();
+
+    for (const entry of list) {
+      const label = entry.effective_date ?? toLocalDateKey(entry.occurred_at);
+      const group = groups.get(label);
+      if (group) {
+        group.push(entry);
+      } else {
+        groups.set(label, [entry]);
+      }
+    }
+
+    return [...groups.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([label, entries]) => ({ label, entries }));
+  });
+
   return (
-    <article class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_16px_40px_-30px_rgba(15,23,42,0.35)]">
-      <div class="h-1.5 w-full" style={{ "background-color": props.tracker.color }} />
-
-      <div class="p-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="text-xs uppercase tracking-[0.24em] text-slate-500">{formatKind(props.tracker.kind)}</p>
-            <h3 class="mt-1 text-xl font-semibold tracking-tight text-slate-950">{props.tracker.name}</h3>
-            <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{props.tracker.description || "No description yet."}</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button class="rounded-full border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-950" type="button" onClick={props.onArchive}>
-              Archive
-            </button>
-            <button class="rounded-full border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100" type="button" onClick={props.onDelete}>
-              Delete
-            </button>
-          </div>
-        </div>
-
-        <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-            <span class="text-xs uppercase tracking-[0.2em] text-slate-500">Current</span>
-            <strong class="mt-1 block text-lg text-slate-950">{renderSummary(props.tracker, props.tick)}</strong>
-          </div>
-          <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-            <span class="text-xs uppercase tracking-[0.2em] text-slate-500">Entries</span>
-            <strong class="mt-1 block text-lg text-slate-950">{props.tracker.summary.event_count}</strong>
-          </div>
-          <Show when={props.tracker.target_value != null}>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <span class="text-xs uppercase tracking-[0.2em] text-slate-500">Target</span>
-              <strong class="mt-1 block text-lg text-slate-950">
-                {formatValue(props.tracker.target_value ?? 0, props.tracker.unit)}
-              </strong>
-            </div>
-          </Show>
-          <Show when={props.tracker.increase_amount > 0}>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <span class="text-xs uppercase tracking-[0.2em] text-slate-500">Increase</span>
-              <strong class="mt-1 block text-lg text-slate-950">
-                {formatValue(props.tracker.increase_amount, props.tracker.unit)} / {formatIncreasePeriod(props.tracker.increase_period)}
-              </strong>
-            </div>
-          </Show>
-        </div>
-
-        <div class="mt-5 border-t border-slate-200 pt-5">
-          <div class="grid gap-3 sm:grid-cols-2">
-            <Show when={props.tracker.kind !== "elapsed"}>
-              <label class="grid gap-1 text-sm text-slate-600">
-                <span>Amount</span>
-                <input
-                  class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm transition focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-300/60"
-                  type="number"
-                  step="1"
-                  value={props.form.amount}
-                  onInput={(event) => props.onFormChange({ amount: event.currentTarget.value })}
-                />
-              </label>
+    <article class="group relative overflow-hidden rounded-3xl border border-(--page-border) bg-(--page-surface) shadow-[0_18px_40px_var(--page-shadow)] transition-transform hover:-translate-y-0.5 hover:border-(--page-border-soft)">
+      <div class="absolute inset-x-0 top-0 h-1" style={{ "background-color": props.tracker.color }} />
+      <div class="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5">
+        <div class="min-w-0">
+          <h3 class="truncate text-base font-medium leading-tight text-(--page-text)">{props.tracker.name}</h3>
+          <p class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-(--page-text-muted)">
+            <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.2em]" style={trackerKindBadgeStyle(props.tracker.kind)}>
+              {trackerKindLabel(props.tracker.kind)}
+            </span>
+            <span>·</span>
+            <span>{props.tracker.summary.event_count} entries</span>
+            <Show when={props.tracker.target_value != null}>
+              <span>·</span>
+              <span>target {formatValue(props.tracker.target_value ?? 0, props.tracker.unit)}</span>
             </Show>
+          </p>
+        </div>
+        <div class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+          <A href={`/trackers/${props.tracker.id}`} class={cn(buttonGhost, "h-8 px-2 text-xs")}>
+            Edit
+          </A>
+          <button type="button" onClick={props.onArchive} class={cn(buttonGhost, "h-8 px-2 text-xs")}>
+            Archive
+          </button>
+          <button type="button" onClick={props.onDelete} class="h-8 rounded-md px-2 text-xs font-medium text-[#f1c3bc] transition hover:bg-[rgba(107,61,53,0.24)] hover:text-[#ffd7d1]">
+            Delete
+          </button>
+        </div>
+      </div>
 
-            <label class="grid gap-1 text-sm text-slate-600">
-              <span>Optional date</span>
+      <div class="border-t border-(--page-border) px-4 py-4 sm:px-5">
+        <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-(--page-text-muted)">
+          <div class="inline-flex items-center gap-2">
+            <span class="h-2.5 w-2.5 rounded-full" style={{ "background-color": props.tracker.color }} />
+            <span>
+              current <span class="font-medium text-(--page-text)">{renderSummary(props.tracker, props.tick)}</span>
+            </span>
+          </div>
+          <Show when={props.tracker.increase_amount > 0}>
+            <span>·</span>
+            <span>
+              +{formatValue(props.tracker.increase_amount, props.tracker.unit)} / {formatIncreasePeriod(props.tracker.increase_period)}
+            </span>
+          </Show>
+        </div>
+
+        <div class="mt-3 grid gap-2 sm:grid-cols-[0.9fr_1.4fr_1.1fr_auto]">
+          <Show when={props.tracker.kind !== "elapsed"}>
+            <label class={fieldLabel}>
+              <span>Amount</span>
               <input
-                class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm transition focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-300/60"
-                type="date"
-                value={props.form.effectiveDate}
-                onInput={(event) => props.onFormChange({ effectiveDate: event.currentTarget.value })}
+                class={cn(inputClass, "h-9")}
+                type="number"
+                step="1"
+                value={props.form.amount}
+                onInput={(event) => props.onFormChange({ amount: event.currentTarget.value })}
               />
             </label>
-          </div>
-
-          <label class="mt-3 grid gap-1 text-sm text-slate-600">
+          </Show>
+          <label class={fieldLabel}>
             <span>Note</span>
             <input
-              class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-300/60"
+              class={cn(inputClass, "h-9")}
               value={props.form.note}
               onInput={(event) => props.onFormChange({ note: event.currentTarget.value })}
-              placeholder="Optional context"
+              placeholder="Optional"
             />
           </label>
-
-          <div class="mt-4 flex flex-wrap gap-3">
-            <button
-              class="rounded-2xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={props.submitting}
-              type="button"
-              onClick={props.onAddEntry}
-            >
-              {props.tracker.kind === "elapsed" ? "Mark event" : "Log entry"}
-            </button>
-            <button
-              class="rounded-2xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-              type="button"
-              onClick={props.onLoadEntries}
-            >
-              Show recent entries
-            </button>
-          </div>
+          <label class={fieldLabel}>
+            <span>Date &amp; time</span>
+            <input
+              class={cn(inputClass, "h-9")}
+              type="datetime-local"
+              value={props.form.effectiveDate}
+              onInput={(event) => props.onFormChange({ effectiveDate: event.currentTarget.value })}
+            />
+          </label>
+          <button class={cn(buttonPrimary, "h-9 px-3")} disabled={props.submitting} type="button" onClick={props.onAddEntry}>
+            {props.tracker.kind === "elapsed" ? "Mark event" : "Add entry"}
+          </button>
         </div>
 
-        <Show when={props.entries}>
-          <div class="mt-5 grid gap-3">
-            <For each={props.entries ?? []}>
-              {(entry) => (
-                <div class="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                  <div>
-                    <strong class="text-sm font-semibold text-slate-950">
-                      {props.tracker.kind === "elapsed" ? "Event" : formatValue(entry.amount, props.tracker.unit)}
-                    </strong>
-                    <p class="mt-1 text-xs text-slate-600">
-                      {formatDate(entry.effective_date ?? entry.occurred_at)}
-                      <Show when={entry.note}>
-                        <> · {entry.note}</>
-                      </Show>
-                    </p>
-                  </div>
-                  <button
-                    class="text-xs font-medium text-rose-600 transition hover:text-rose-700"
-                    type="button"
-                    onClick={() => props.onDeleteEntry(entry.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              )}
-            </For>
-          </div>
+        <div class="mt-3 flex items-center justify-between gap-2">
+          <button class={cn(buttonGhost, "h-8 px-2 text-xs")} type="button" onClick={props.onToggleEntries}>
+            {props.entriesOpen ? "Hide entries" : "Open entries"}
+          </button>
+        </div>
+
+        <Show when={props.entriesOpen}>
+          <Show when={!props.entriesLoading} fallback={<p class={cn("mt-3 text-xs", textMuted)}>Loading entries...</p>}>
+            <Show when={groupedEntries().length > 0} fallback={<p class={cn("mt-3 text-xs", textMuted)}>No entries yet.</p>}>
+              <div class="mt-3 grid gap-3">
+                <For each={groupedEntries()}>
+                  {(group) => (
+                    <div class="rounded-xl border border-(--page-border) bg-(--page-surface-muted) p-3">
+                      <p class={cn("mb-2 text-xs font-semibold uppercase tracking-[0.12em]", textMuted)}>Entries: {formatDate(group.label)}</p>
+                      <div class="grid gap-2">
+                        <For each={group.entries}>
+                          {(entry) => (
+                            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-(--page-border) bg-(--page-surface-soft) px-3 py-2">
+                              <div class="min-w-0">
+                                <p class="text-sm font-medium text-(--page-text)">
+                                  {props.tracker.kind === "elapsed" ? "Event" : formatValue(entry.amount, props.tracker.unit)}
+                                </p>
+                                <p class="truncate text-xs text-(--page-text-muted)">
+                                  {entry.effective_date ? formatDate(entry.effective_date) : formatDateTime(entry.occurred_at)}
+                                  <Show when={entry.note}>
+                                    <> · {entry.note}</>
+                                  </Show>
+                                </p>
+                              </div>
+                              <button class="text-xs font-medium text-[#f1c3bc] transition hover:text-[#ffd7d1]" type="button" onClick={() => props.onDeleteEntry(entry.id)}>
+                                Delete
+                              </button>
+                            </div>
+                          )}
+                        </For>
+                      </div>
+                    </div>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </Show>
         </Show>
       </div>
     </article>

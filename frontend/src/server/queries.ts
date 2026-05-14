@@ -15,6 +15,13 @@ export function trackersQueryOptions(includeArchived = false) {
   };
 }
 
+export function trackerQueryOptions(trackerId: number) {
+  return {
+    queryKey: ["tracker", trackerId],
+    queryFn: () => requestJson<{ tracker: Tracker }>(`/api/trackers/${trackerId}`),
+  };
+}
+
 export function publicProfileQueryOptions(username: string | null) {
   return {
     queryKey: ["public-profile", username],

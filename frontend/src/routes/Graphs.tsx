@@ -1,49 +1,40 @@
 import { A } from "@solidjs/router";
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
+import type { ChartConfiguration } from "chart.js";
+import { For, Show, createEffect, createMemo, createSignal, onMount } from "solid-js";
+import { ChartCanvas } from "../components/ChartCanvas";
 import { useAppContext } from "../lib/app-context";
-import { formatDate, formatKind, formatValue } from "../lib/format";
+import { formatDate, formatValue, toLocalDateKey } from "../lib/format";
 import { renderSummary } from "../lib/render";
+import { shellMuted, shellPanel, sectionKicker, pageTitle, buttonSecondary, cn, badge, trackerKindBadgeStyle, trackerKindLabel, trackerAccentStyle, textMuted, textSoft } from "../components/ui";
 import type { TrackerEntry } from "../lib/types";
 
-type Point = {
-  x: number;
-  y: number;
-  label: string;
-  value: number;
+type ChartTheme = {
+  axis: string;
+  muted: string;
+  grid: string;
+  neutral: string;
+  accent: string;
 };
 
-function buildPath(points: Point[]) {
-  return points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
-}
-
-function buildPoints(values: number[], width: number, height: number, padding = 20): Point[] {
-  if (values.length === 0) {
-    return [];
+function readChartTheme(): ChartTheme {
+  if (typeof window === "undefined") {
+    return {
+      axis: "#4f433a",
+      muted: "#6e5d51",
+      grid: "rgba(92, 72, 56, 0.14)",
+      neutral: "rgba(92, 72, 56, 0.1)",
+      accent: "#7a955b",
+    };
   }
 
-  const maxValue = Math.max(...values, 1);
-  const usableWidth = Math.max(1, width - padding * 2);
-  const usableHeight = Math.max(1, height - padding * 2);
-  const step = values.length === 1 ? 0 : usableWidth / (values.length - 1);
-
-  return values.map((value, index) => ({
-    x: padding + step * index,
-    y: padding + usableHeight - (value / maxValue) * usableHeight,
-    label: `${value}`,
-    value,
-  }));
-}
-
-function trackerPoints(entries: TrackerEntry[], width: number, height: number) {
-  const sorted = [...entries].reverse();
-  return buildPoints(
-    sorted.map((entry) => entry.amount),
-    width,
-    height,
-  ).map((point, index) => ({
-    ...point,
-    label: formatDate(sorted[index]?.occurred_at ?? ""),
-  }));
+  const styles = window.getComputedStyle(document.documentElement);
+  return {
+    axis: styles.getPropertyValue("--page-text-soft").trim() || "#4f433a",
+    muted: styles.getPropertyValue("--page-text-muted").trim() || "#6e5d51",
+    grid: styles.getPropertyValue("--page-border").trim() || "rgba(92, 72, 56, 0.14)",
+    neutral: styles.getPropertyValue("--page-surface-muted").trim() || "rgba(92, 72, 56, 0.1)",
+    accent: styles.getPropertyValue("--accent").trim() || "#7a955b",
+  };
 }
 
 function dayBuckets(entries: TrackerEntry[], days = 14) {
@@ -52,15 +43,15 @@ function dayBuckets(entries: TrackerEntry[], days = 14) {
     const date = new Date(today);
     date.setDate(today.getDate() - (days - offset - 1));
     return {
-      key: date.toISOString().slice(0, 10),
-      label: formatDate(date.toISOString()),
+      key: toLocalDateKey(date),
+      label: date.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
       count: 0,
     };
   });
 
   const bucketMap = new Map(buckets.map((bucket) => [bucket.key, bucket]));
   for (const entry of entries) {
-    const key = (entry.effective_date ?? entry.occurred_at).slice(0, 10);
+    const key = entry.effective_date ?? toLocalDateKey(entry.occurred_at);
     const bucket = bucketMap.get(key);
     if (bucket) {
       bucket.count += 1;
@@ -70,17 +61,15 @@ function dayBuckets(entries: TrackerEntry[], days = 14) {
   return buckets;
 }
 
-function chartHeight(value: number, maxValue: number, maxHeight: number) {
-  if (maxValue <= 0) {
-    return 0;
-  }
-  return Math.max(8, (value / maxValue) * maxHeight);
-}
-
 export default function GraphsRoute() {
   const ctx = useAppContext();
   const trackers = createMemo(() => ctx.trackers().filter((tracker) => !tracker.archived));
   const [selectedTrackerId, setSelectedTrackerId] = createSignal<number | null>(null);
+  const [chartTheme, setChartTheme] = createSignal<ChartTheme>(readChartTheme());
+
+  onMount(() => {
+    setChartTheme(readChartTheme());
+  });
 
   createEffect(() => {
     const activeTrackers = trackers();
@@ -96,6 +85,7 @@ export default function GraphsRoute() {
 
   const selectedTracker = createMemo(() => trackers().find((tracker) => tracker.id === selectedTrackerId()) ?? null);
   const selectedEntries = createMemo(() => (selectedTracker() ? ctx.entriesByTracker()[selectedTracker()!.id] ?? [] : []));
+  const activityBuckets = createMemo(() => dayBuckets(selectedEntries()));
 
   createEffect(() => {
     const tracker = selectedTracker();
@@ -110,96 +100,268 @@ export default function GraphsRoute() {
 
   const totalCurrent = createMemo(() => trackers().reduce((sum, tracker) => sum + tracker.summary.current_value, 0));
   const totalEntries = createMemo(() => trackers().reduce((sum, tracker) => sum + tracker.summary.event_count, 0));
-  const recentActivity = createMemo(() => dayBuckets(selectedEntries()));
+  const activeCount = createMemo(() => trackers().length);
 
-  const trackerChartPoints = createMemo(() => {
-    const values = trackers().map((tracker) => tracker.summary.current_value);
-    return buildPoints(values, 520, 220, 28).map((point, index) => ({
-      ...point,
-      tracker: trackers()[index],
-    }));
+  const selectedTrackerChartConfig = createMemo<ChartConfiguration | null>(() => {
+    const tracker = selectedTracker();
+    if (!tracker) {
+      return null;
+    }
+
+    const entries = [...selectedEntries()].sort((left, right) => new Date(left.occurred_at).getTime() - new Date(right.occurred_at).getTime());
+
+    switch (tracker.kind) {
+      case "balance": {
+        let running = tracker.initial_value;
+        const values = entries.map((entry) => {
+          running += entry.amount;
+          return running;
+        });
+
+        return {
+          type: "line",
+          data: {
+            labels: entries.map((entry) => formatDate(entry.effective_date ?? entry.occurred_at)),
+            datasets: [
+              {
+                label: tracker.name,
+                data: values,
+                borderColor: tracker.color,
+                backgroundColor: tracker.color,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: chartTheme().muted, maxRotation: 0, autoSkip: true } },
+              y: { beginAtZero: false, grid: { color: chartTheme().grid }, ticks: { color: chartTheme().muted } },
+            },
+          },
+        };
+      }
+      case "duration":
+        return {
+          type: "bar",
+          data: {
+            labels: entries.map((entry) => formatDate(entry.effective_date ?? entry.occurred_at)),
+            datasets: [
+              {
+                label: tracker.name,
+                data: entries.map((entry) => entry.amount),
+                backgroundColor: tracker.color,
+                borderRadius: 8,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: chartTheme().muted, maxRotation: 0, autoSkip: true } },
+              y: { beginAtZero: true, grid: { color: chartTheme().grid }, ticks: { color: chartTheme().muted } },
+            },
+          },
+        };
+      case "count": {
+        const current = tracker.summary.event_count;
+        const target = tracker.target_value != null ? Math.max(tracker.target_value, 0) : null;
+        if (target != null) {
+          return {
+            type: "doughnut",
+            data: {
+              labels: ["Logged", "Remaining"],
+              datasets: [
+                {
+                  data: [current, Math.max(target - current, 0)],
+                  backgroundColor: [tracker.color, chartTheme().neutral],
+                  borderWidth: 0,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: "72%",
+              plugins: { legend: { display: false } },
+            },
+          };
+        }
+
+        return {
+          type: "bar",
+          data: {
+            labels: entries.map((entry) => formatDate(entry.effective_date ?? entry.occurred_at)),
+            datasets: [
+              {
+                label: tracker.name,
+                data: entries.map((entry) => entry.amount),
+                backgroundColor: tracker.color,
+                borderRadius: 8,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: chartTheme().muted, maxRotation: 0, autoSkip: true } },
+              y: { beginAtZero: true, grid: { color: chartTheme().grid }, ticks: { color: chartTheme().muted, precision: 0 } },
+            },
+          },
+        };
+      }
+      case "elapsed": {
+        let lastTimestamp: number | null = null;
+        const values = entries.map((entry) => {
+          const timestamp = new Date(entry.occurred_at).getTime();
+          const value = lastTimestamp == null ? 0 : Math.max(0, (timestamp - lastTimestamp) / 86_400_000);
+          lastTimestamp = timestamp;
+          return value;
+        });
+
+        return {
+          type: "line",
+          data: {
+            labels: entries.map((entry) => formatDate(entry.effective_date ?? entry.occurred_at)),
+            datasets: [
+              {
+                label: tracker.name,
+                data: values,
+                borderColor: tracker.color,
+                backgroundColor: tracker.color,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: chartTheme().muted, maxRotation: 0, autoSkip: true } },
+              y: { beginAtZero: true, grid: { color: chartTheme().grid }, ticks: { color: chartTheme().muted } },
+            },
+          },
+        };
+      }
+    }
   });
+  const overviewConfig = createMemo<ChartConfiguration>(() => ({
+    type: "bar",
+    data: {
+      labels: trackers().map((tracker) => tracker.name),
+      datasets: [
+        {
+          label: "Current value",
+          data: trackers().map((tracker) => tracker.summary.current_value),
+          backgroundColor: trackers().map((tracker) => tracker.color || chartTheme().accent),
+          borderWidth: 0,
+          borderRadius: 8,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (context) => ` ${formatValue(Number(context.raw), "units")}` } },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: chartTheme().axis },
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: chartTheme().grid },
+          ticks: { color: chartTheme().axis },
+        },
+      },
+    },
+  }));
 
-  const selectedSeries = createMemo(() => trackerPoints(selectedEntries(), 720, 260));
-  const dayMax = createMemo(() => Math.max(...recentActivity().map((bucket) => bucket.count), 1));
-  const seriesArea = createMemo(() => buildPoints(selectedEntries().map((entry) => entry.amount), 720, 260, 26));
+  const activityConfig = createMemo<ChartConfiguration>(() => ({
+    type: "bar",
+    data: {
+      labels: activityBuckets().map((bucket) => bucket.label),
+      datasets: [
+        {
+          label: "Entries",
+          data: activityBuckets().map((bucket) => bucket.count),
+          backgroundColor: chartTheme().accent,
+          borderRadius: 8,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: chartTheme().axis },
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: chartTheme().grid },
+          ticks: { color: chartTheme().axis, precision: 0 },
+        },
+      },
+    },
+  }));
 
   return (
     <section class="grid gap-6">
-      <div class="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        <div class="rounded-3xl border border-slate-200 bg-white/80 p-6 shadow-[0_20px_60px_-35px_rgba(15,23,42,0.35)]">
-          <p class="text-xs uppercase tracking-[0.28em] text-slate-500">Trends</p>
-          <h1 class="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Quick scan of tracker behavior.</h1>
-          <p class="mt-4 max-w-2xl text-sm leading-6 text-slate-600">
-            Compare current values, inspect movement, and see whether activity is happening recently without opening each tracker.
-          </p>
-
-          <div class="mt-6 grid gap-3 sm:grid-cols-3">
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Trackers</p>
-              <p class="mt-2 text-2xl font-semibold text-slate-950">{trackers().length}</p>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Current total</p>
-              <p class="mt-2 text-2xl font-semibold text-slate-950">{formatValue(totalCurrent(), "units")}</p>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Entries</p>
-              <p class="mt-2 text-2xl font-semibold text-slate-950">{totalEntries()}</p>
-            </div>
-          </div>
+      <div class="flex flex-wrap items-end justify-between gap-3 px-1">
+        <div>
+          <p class={sectionKicker}>Charts</p>
+          <h1 class={cn("mt-1", pageTitle)}>Visualize progress</h1>
+          <p class={cn("mt-2 text-sm", textSoft)}>Compare current values, inspect tracker trends, and review activity volume in one view.</p>
         </div>
-
-        <div class="rounded-3xl border border-slate-200 bg-slate-950 p-6 text-white shadow-[0_20px_60px_-35px_rgba(15,23,42,0.5)]">
-          <p class="text-xs uppercase tracking-[0.28em] text-slate-400">Selected tracker</p>
-          <h2 class="mt-3 text-2xl font-semibold tracking-tight">{selectedTracker()?.name ?? "No trackers yet"}</h2>
-          <Show when={selectedTracker()}>
-            <p class="mt-2 text-sm leading-6 text-slate-300">{selectedTracker()!.description || "No description yet."}</p>
-            <div class="mt-6 grid gap-3 sm:grid-cols-2">
-              <div class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                <p class="text-xs uppercase tracking-[0.2em] text-slate-400">Type</p>
-                <p class="mt-2 text-lg font-semibold">
-                  {selectedTracker()!.kind === "elapsed" ? "Elapsed metric" : formatKind(selectedTracker()!.kind)}
-                </p>
-              </div>
-              <div class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                <p class="text-xs uppercase tracking-[0.2em] text-slate-400">Current</p>
-                <p class="mt-2 text-lg font-semibold">{renderSummary(selectedTracker()!, ctx.tick())}</p>
-              </div>
-            </div>
-          </Show>
-        </div>
+        <A href="/exports" class={buttonSecondary}>
+          Exports
+        </A>
       </div>
 
       <div class="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-        <div class="rounded-3xl border border-slate-200 bg-white/80 p-5 shadow-sm">
-          <div class="flex items-end justify-between gap-3">
-            <div>
-              <p class="text-xs uppercase tracking-[0.24em] text-slate-500">Tracker selection</p>
-              <h2 class="mt-2 text-lg font-semibold text-slate-950">Choose a tracker to inspect</h2>
-            </div>
-            <A href="/trackers/new" class="text-sm font-medium text-slate-600 underline decoration-slate-300 underline-offset-4">
-              Add tracker
-            </A>
+        <div class={shellPanel}>
+            <div class="border-b border-(--page-border) p-5">
+            <p class={sectionKicker}>Trackers</p>
+              <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">Pick one tracker</h2>
           </div>
-
-          <div class="mt-4 grid gap-2">
+          <div class="grid gap-2 p-4">
             <For each={trackers()}>
               {(tracker) => (
                 <button
                   type="button"
                   onClick={() => setSelectedTrackerId(tracker.id)}
-                  class={`rounded-2xl border px-4 py-3 text-left transition ${
+                    class={cn(
+                    "rounded-[1.25rem] border px-4 py-3 text-left transition",
                     tracker.id === selectedTrackerId()
-                      ? "border-slate-900 bg-slate-900 text-white shadow-sm"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                  }`}
+                        ? "border-(--accent) bg-[rgba(137,164,106,0.18)] text-(--page-text) shadow-sm"
+                        : "border-(--page-border) bg-(--page-surface-soft) text-(--page-text-soft) hover:bg-(--page-surface-muted)",
+                  )}
+                  style={tracker.id === selectedTrackerId() ? { "border-color": tracker.color } : undefined}
                 >
                   <div class="flex items-center justify-between gap-3">
                     <div>
                       <p class="text-sm font-semibold">{tracker.name}</p>
-                      <p class={`mt-1 text-xs ${tracker.id === selectedTrackerId() ? "text-slate-300" : "text-slate-500"}`}>
-                        {formatKind(tracker.kind)}
+                        <p class={cn("mt-1 text-xs", tracker.id === selectedTrackerId() ? textSoft : textMuted)}>
+                        {trackerKindLabel(tracker.kind)}
                       </p>
                     </div>
                     <span class="text-sm font-semibold">{renderSummary(tracker, ctx.tick())}</span>
@@ -208,81 +370,85 @@ export default function GraphsRoute() {
               )}
             </For>
           </div>
+            <div class="border-t border-(--page-border) p-4">
+            <A href="/" class={buttonSecondary}>
+              Back to trackers
+            </A>
+          </div>
         </div>
 
         <div class="grid gap-6">
-          <div class="rounded-3xl border border-slate-200 bg-white/80 p-5 shadow-sm">
-            <div class="flex items-end justify-between gap-3">
+          <div class={shellPanel}>
+              <div class="flex flex-wrap items-end justify-between gap-3 border-b border-(--page-border) p-5">
               <div>
-                <p class="text-xs uppercase tracking-[0.24em] text-slate-500">Overview chart</p>
-                <h2 class="mt-2 text-lg font-semibold text-slate-950">Current value by tracker</h2>
+                <p class={sectionKicker}>Overview</p>
+                  <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">Current values by tracker</h2>
               </div>
-              <p class="text-sm text-slate-500">Bars scale to each tracker’s current value.</p>
+                <p class={cn("text-sm", textMuted)}>Bars scale to each tracker’s current value.</p>
             </div>
-
-            <svg class="mt-4 h-[260px] w-full" viewBox="0 0 520 260" preserveAspectRatio="none" role="img" aria-label="Tracker value bar chart">
-              <defs>
-                <linearGradient id="tracker-bars" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stop-color="#0f172a" stop-opacity="0.95" />
-                  <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.35" />
-                </linearGradient>
-              </defs>
-              <line x1="24" x2="496" y1="224" y2="224" stroke="rgba(148,163,184,0.45)" stroke-width="1" />
-              <For each={trackerChartPoints()}>
-                {(point) => {
-                  const tracker = point.tracker;
-                  const height = chartHeight(point.value, Math.max(...trackers().map((item) => item.summary.current_value), 1), 160);
-                  return (
-                    <>
-                      <rect x={point.x - 15} y={224 - height} width="30" height={height} rx="10" fill={tracker.color || "url(#tracker-bars)"} opacity="0.92" />
-                      <text x={point.x} y="242" text-anchor="middle" font-size="11" fill="#64748b">
-                        {tracker.name}
-                      </text>
-                    </>
-                  );
-                }}
-              </For>
-            </svg>
+            <div class="h-70 p-4">
+                <Show when={trackers().length > 0} fallback={<div class={cn("flex h-full items-center justify-center text-sm", textMuted)}>No active trackers yet.</div>}>
+                <ChartCanvas ariaLabel="Tracker value bar chart" config={overviewConfig} />
+              </Show>
+            </div>
           </div>
 
           <div class="grid gap-6 md:grid-cols-2">
-            <div class="rounded-3xl border border-slate-200 bg-white/80 p-5 shadow-sm">
-              <p class="text-xs uppercase tracking-[0.24em] text-slate-500">Momentum chart</p>
-              <h2 class="mt-2 text-lg font-semibold text-slate-950">Recent entries over time</h2>
-              <Show when={selectedSeries().length > 0} fallback={<p class="mt-4 text-sm text-slate-500">Load entries for a tracker to see the line chart.</p>}>
-                <svg class="mt-4 h-[240px] w-full" viewBox="0 0 720 260" preserveAspectRatio="none" role="img" aria-label="Selected tracker line chart">
-                  <defs>
-                    <linearGradient id="line-fill" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.3" />
-                      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.02" />
-                    </linearGradient>
-                  </defs>
-                  <path d={`${buildPath(seriesArea())} L 694 234 L 26 234 Z`} fill="url(#line-fill)" />
-                  <path d={buildPath(selectedSeries())} fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-                  <For each={selectedSeries()}>
-                    {(point) => <circle cx={point.x} cy={point.y} r="4.5" fill="#0f172a" />}
-                  </For>
-                </svg>
-              </Show>
-            </div>
-
-            <div class="rounded-3xl border border-slate-200 bg-white/80 p-5 shadow-sm">
-              <p class="text-xs uppercase tracking-[0.24em] text-slate-500">Recent activity</p>
-              <h2 class="mt-2 text-lg font-semibold text-slate-950">Last 14 days</h2>
-              <div class="mt-4 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1">
-                <For each={recentActivity()}>
-                  {(bucket) => (
-                    <div class="flex flex-col items-center gap-2">
-                      <div
-                        class="w-full rounded-t-lg bg-slate-900/85"
-                        style={{ height: `${chartHeight(bucket.count, dayMax(), 132)}px`, "min-height": bucket.count > 0 ? "8px" : "2px" }}
-                      />
-                      <span class="text-[10px] text-slate-500">{bucket.label.slice(0, 3)}</span>
-                    </div>
-                  )}
-                </For>
+            <div class={shellPanel}>
+                <div class="border-b border-(--page-border) p-5">
+                <p class={sectionKicker}>Momentum</p>
+                  <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">{selectedTracker()?.name ?? "No tracker selected"}</h2>
+                  <p class={cn("mt-1 text-sm", textSoft)}>Recent entries over time.</p>
+              </div>
+              <div class="h-65 p-4">
+                  <Show when={selectedTrackerChartConfig() && selectedEntries().length > 0} fallback={<div class={cn("flex h-full items-center justify-center text-sm", textMuted)}>Load entries for a tracker to see the trend.</div>}>
+                  <ChartCanvas ariaLabel="Selected tracker chart" config={() => selectedTrackerChartConfig()!} />
+                </Show>
               </div>
             </div>
+
+            <div class={shellPanel}>
+                <div class="border-b border-(--page-border) p-5">
+                <p class={sectionKicker}>Activity</p>
+                  <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">Last 14 days</h2>
+                  <p class={cn("mt-1 text-sm", textSoft)}>Entry volume for the selected tracker.</p>
+              </div>
+              <div class="h-65 p-4">
+                  <Show when={selectedEntries().length > 0} fallback={<div class={cn("flex h-full items-center justify-center text-sm", textMuted)}>No entries yet.</div>}>
+                  <ChartCanvas ariaLabel="Recent activity chart" config={activityConfig} />
+                </Show>
+              </div>
+            </div>
+          </div>
+
+          <div class={shellMuted}>
+            <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div>
+                <p class={sectionKicker}>Selected tracker</p>
+                  <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">{selectedTracker()?.name ?? "None selected"}</h2>
+              </div>
+              <Show when={selectedTracker()}>
+                  {(tracker) => (
+                    <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.2em]" style={trackerKindBadgeStyle(tracker().kind)}>
+                      {trackerKindLabel(tracker().kind)}
+                    </span>
+                  )}
+              </Show>
+            </div>
+            <Show when={selectedTracker()}>
+              {(tracker) => (
+                <div class="grid gap-4 border-t border-(--page-border) p-4 sm:grid-cols-2">
+                    <div class="rounded-lg border border-(--page-border) bg-(--page-surface-soft) p-4" style={trackerAccentStyle(tracker().color)}>
+                      <p class={cn("text-xs uppercase tracking-[0.2em]", textMuted)}>Current</p>
+                      <p class="mt-1 text-sm font-medium text-(--page-text)">{renderSummary(tracker(), ctx.tick())}</p>
+                  </div>
+                    <div class="rounded-lg border border-(--page-border) bg-(--page-surface-soft) p-4">
+                      <p class={cn("text-xs uppercase tracking-[0.2em]", textMuted)}>Description</p>
+                      <p class={cn("mt-1 text-sm leading-6", textSoft)}>{tracker().description || "No description yet."}</p>
+                  </div>
+                </div>
+              )}
+            </Show>
           </div>
         </div>
       </div>

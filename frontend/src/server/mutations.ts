@@ -2,6 +2,14 @@ import type { EntryForm, Tracker, TrackerFormState, User } from "../lib/types";
 import { parseNumber } from "../lib/trackers";
 import { requestJson } from "./api";
 
+function toOccurredAtValue(value: string): string | null {
+  const raw = value.trim();
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString();
+}
+
 export function authMutationFn(payload: {
   mode: "login" | "register";
   username: string;
@@ -57,12 +65,38 @@ export function createTrackerMutationFn(
   });
 }
 
+export function updateTrackerMutationFn(
+  trackerId: number,
+  payload: {
+    name: string;
+    description: string;
+    kind: TrackerFormState["kind"];
+    unit: string;
+    initial_value: number;
+    default_amount: number | null;
+    increase_amount: number;
+    increase_period: number;
+    target_value: number | null;
+    color: string;
+    archived: boolean;
+  },
+) {
+  return requestJson(`/api/trackers/${trackerId}`, {
+    method: "PUT",
+    body: {
+      ...payload,
+      config: {},
+    },
+  });
+}
+
 export function addEntryMutationFn(payload: { tracker: Tracker; form: EntryForm }) {
   return requestJson(`/api/trackers/${payload.tracker.id}/entries`, {
     method: "POST",
     body: {
       amount: payload.tracker.kind === "elapsed" || payload.form.amount === "" ? null : parseNumber(payload.form.amount, 1),
-      effective_date: payload.form.effectiveDate || null,
+      occurred_at: toOccurredAtValue(payload.form.effectiveDate),
+      effective_date: null,
       note: payload.form.note,
       metadata: {},
     },

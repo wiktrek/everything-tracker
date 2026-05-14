@@ -125,6 +125,7 @@ export type TrackerFormState = {
   name: string;
   description: string;
   kind: "balance" | "duration" | "count" | "elapsed";
+  unitPreset: "minutes" | "hours" | "days" | "weeks" | "months" | "sessions" | "items" | "custom";
   unit: string;
   initialValue: string;
   defaultAmount: string;

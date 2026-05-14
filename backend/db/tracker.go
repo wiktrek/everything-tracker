@@ -954,7 +954,7 @@ func parseEntryDates(occurredAtRaw, effectiveDateRaw *string) (time.Time, any, e
 
 	if occurredAtRaw != nil && strings.TrimSpace(*occurredAtRaw) != "" {
 		raw := strings.TrimSpace(*occurredAtRaw)
-		formats := []string{time.RFC3339, "2006-01-02 15:04", "2006-01-02"}
+		formats := []string{time.RFC3339, "2006-01-02T15:04", "2006-01-02 15:04", "2006-01-02"}
 		for _, format := range formats {
 			if t, err := time.Parse(format, raw); err == nil {
 				occurredAt = &t
@@ -962,7 +962,7 @@ func parseEntryDates(occurredAtRaw, effectiveDateRaw *string) (time.Time, any, e
 			}
 		}
 		if occurredAt == nil {
-			return time.Time{}, nil, fmt.Errorf("occurred_at must use RFC3339 or YYYY-MM-DD")
+			return time.Time{}, nil, fmt.Errorf("occurred_at must use RFC3339, YYYY-MM-DDTHH:MM, or YYYY-MM-DD")
 		}
 	}
 

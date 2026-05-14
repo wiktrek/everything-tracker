@@ -1,5 +1,101 @@
 import type { TrackerKind } from "./types";
 
+function getBrowserTimeZone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+function formatNumber(value: number): string {
+  return Number.isInteger(value) ? `${value}` : value.toFixed(2).replace(/\.?0+$/, "");
+}
+
+type TemporalUnit = {
+  names: string[];
+  minutes: number;
+  singular: string;
+  plural: string;
+};
+
+const temporalUnits: TemporalUnit[] = [
+  { names: ["minute", "minutes"], minutes: 1, singular: "minute", plural: "minutes" },
+  { names: ["hour", "hours"], minutes: 60, singular: "hour", plural: "hours" },
+  { names: ["day", "days"], minutes: 60 * 24, singular: "day", plural: "days" },
+  { names: ["week", "weeks"], minutes: 60 * 24 * 7, singular: "week", plural: "weeks" },
+  { names: ["month", "months"], minutes: 60 * 24 * 7 * 4, singular: "month", plural: "months" },
+  { names: ["year", "years"], minutes: 60 * 24 * 7 * 4 * 12, singular: "year", plural: "years" },
+];
+
+function formatTemporalValue(value: number, unit: string): string | null {
+  const normalized = unit.trim().toLowerCase();
+  const sourceUnit = temporalUnits.find((entry) => entry.names.includes(normalized));
+  if (!sourceUnit) {
+    return null;
+  }
+
+  if (value === 0) {
+    return `0 ${sourceUnit.plural}`;
+  }
+
+  const totalMinutes = Math.max(0, Math.round(Math.abs(value) * sourceUnit.minutes));
+  const parts: string[] = [];
+  let remaining = totalMinutes;
+
+  for (let index = temporalUnits.length - 1; index >= 0; index -= 1) {
+    const entry = temporalUnits[index];
+    const amount = Math.floor(remaining / entry.minutes);
+    if (amount > 0) {
+      parts.push(`${amount} ${amount === 1 ? entry.singular : entry.plural}`);
+      remaining -= amount * entry.minutes;
+    }
+  }
+
+  if (parts.length === 0) {
+    parts.push(`0 ${sourceUnit.plural}`);
+  }
+
+  const display = parts.slice(0, 2).join(" ");
+  return value < 0 ? `-${display}` : display;
+}
+
+function formatUnitValue(value: number, unit: string): string {
+  const temporalValue = formatTemporalValue(value, unit);
+  if (temporalValue) {
+    return temporalValue;
+  }
+
+  const normalized = unit.trim().toLowerCase();
+  const absolute = Math.abs(value);
+
+  switch (normalized) {
+    case "hour":
+    case "hours":
+      if (!Number.isInteger(value)) {
+        const minutes = Math.round(value * 60);
+        return `${formatNumber(minutes)} ${minutes === 1 ? "minute" : "minutes"}`;
+      }
+      return `${formatNumber(value)} ${absolute === 1 ? "hour" : "hours"}`;
+    case "minute":
+    case "minutes":
+      return `${formatNumber(value)} ${absolute === 1 ? "minute" : "minutes"}`;
+    case "day":
+    case "days":
+      return `${formatNumber(value)} ${absolute === 1 ? "day" : "days"}`;
+    case "week":
+    case "weeks":
+      return `${formatNumber(value)} ${absolute === 1 ? "week" : "weeks"}`;
+    case "month":
+    case "months":
+      return `${formatNumber(value)} ${absolute === 1 ? "month" : "months"}`;
+    case "session":
+    case "sessions":
+      return `${formatNumber(value)} ${absolute === 1 ? "session" : "sessions"}`;
+    case "item":
+    case "items":
+      return `${formatNumber(value)} ${absolute === 1 ? "item" : "items"}`;
+    default:
+      return unit ? `${formatNumber(value)} ${unit}` : formatNumber(value);
+  }
+}
+
 export function formatKind(kind: TrackerKind): string {
   switch (kind) {
     case "balance":
@@ -14,30 +110,42 @@ export function formatKind(kind: TrackerKind): string {
 }
 
 export function formatValue(value: number, unit: string): string {
-  const rounded = Number.isInteger(value) ? `${value}` : value.toFixed(2).replace(/\.?0+$/, "");
-  return unit ? `${rounded} ${unit}` : rounded;
+  return formatUnitValue(value, unit);
 }
 
 export function formatElapsed(milliseconds: number): string {
-  const totalMinutes = Math.max(0, Math.floor(milliseconds / 60_000));
-  const days = Math.floor(totalMinutes / (60 * 24));
-  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
-  const minutes = totalMinutes % 60;
+  const totalMinutes = Math.max(0, milliseconds / 60_000);
+  return formatTemporalValue(totalMinutes, "minutes") ?? `${Math.floor(totalMinutes)} minutes`;
+}
 
-  if (days > 0) {
-    return `${days}d ${hours}h`;
-  }
-  if (hours > 0) {
-    return `${hours}h ${minutes}m`;
-  }
-  return `${minutes}m`;
+export function toLocalDateKey(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: getBrowserTimeZone(),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
 }
 
 export function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
+    timeZone: getBrowserTimeZone(),
     year: "numeric",
     month: "short",
     day: "numeric",
+  }).format(new Date(value));
+}
+
+export function formatDateTime(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone: getBrowserTimeZone(),
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
   }).format(new Date(value));
 }
 
