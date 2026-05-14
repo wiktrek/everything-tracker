@@ -5,7 +5,9 @@ function getBrowserTimeZone() {
 }
 
 function formatNumber(value: number): string {
-  return Number.isInteger(value) ? `${value}` : value.toFixed(2).replace(/\.?0+$/, "");
+  return Number.isInteger(value)
+    ? `${value}`
+    : value.toFixed(2).replace(/\.?0+$/, "");
 }
 
 type TemporalUnit = {
@@ -16,17 +18,39 @@ type TemporalUnit = {
 };
 
 const temporalUnits: TemporalUnit[] = [
-  { names: ["minute", "minutes"], minutes: 1, singular: "minute", plural: "minutes" },
+  {
+    names: ["minute", "minutes"],
+    minutes: 1,
+    singular: "minute",
+    plural: "minutes",
+  },
   { names: ["hour", "hours"], minutes: 60, singular: "hour", plural: "hours" },
   { names: ["day", "days"], minutes: 60 * 24, singular: "day", plural: "days" },
-  { names: ["week", "weeks"], minutes: 60 * 24 * 7, singular: "week", plural: "weeks" },
-  { names: ["month", "months"], minutes: 60 * 24 * 7 * 4, singular: "month", plural: "months" },
-  { names: ["year", "years"], minutes: 60 * 24 * 7 * 4 * 12, singular: "year", plural: "years" },
+  {
+    names: ["week", "weeks"],
+    minutes: 60 * 24 * 7,
+    singular: "week",
+    plural: "weeks",
+  },
+  {
+    names: ["month", "months"],
+    minutes: 60 * 24 * 7 * 4,
+    singular: "month",
+    plural: "months",
+  },
+  {
+    names: ["year", "years"],
+    minutes: 60 * 24 * 7 * 4 * 12,
+    singular: "year",
+    plural: "years",
+  },
 ];
 
 function formatTemporalValue(value: number, unit: string): string | null {
   const normalized = unit.trim().toLowerCase();
-  const sourceUnit = temporalUnits.find((entry) => entry.names.includes(normalized));
+  const sourceUnit = temporalUnits.find((entry) =>
+    entry.names.includes(normalized),
+  );
   if (!sourceUnit) {
     return null;
   }
@@ -35,7 +59,10 @@ function formatTemporalValue(value: number, unit: string): string | null {
     return `0 ${sourceUnit.plural}`;
   }
 
-  const totalMinutes = Math.max(0, Math.round(Math.abs(value) * sourceUnit.minutes));
+  const totalMinutes = Math.max(
+    0,
+    Math.round(Math.abs(value) * sourceUnit.minutes),
+  );
   const parts: string[] = [];
   let remaining = totalMinutes;
 
@@ -115,7 +142,10 @@ export function formatValue(value: number, unit: string): string {
 
 export function formatElapsed(milliseconds: number): string {
   const totalMinutes = Math.max(0, milliseconds / 60_000);
-  return formatTemporalValue(totalMinutes, "minutes") ?? `${Math.floor(totalMinutes)} minutes`;
+  return (
+    formatTemporalValue(totalMinutes, "minutes") ??
+    `${Math.floor(totalMinutes)} minutes`
+  );
 }
 
 export function toLocalDateKey(value: string | Date): string {
@@ -147,6 +177,43 @@ export function formatDateTime(value: string): string {
     minute: "2-digit",
     timeZoneName: "short",
   }).format(new Date(value));
+}
+
+export function formatTime(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone: getBrowserTimeZone(),
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+export function formatRelativeTime(value: string): string {
+  const date = new Date(value);
+  const diffMs = date.getTime() - Date.now();
+  const absSeconds = Math.abs(diffMs) / 1000;
+  const formatter = new Intl.RelativeTimeFormat(undefined, {
+    numeric: "auto",
+  });
+
+  if (absSeconds < 60) {
+    return formatter.format(Math.round(diffMs / 1000), "second");
+  }
+  if (absSeconds < 3_600) {
+    return formatter.format(Math.round(diffMs / 60_000), "minute");
+  }
+  if (absSeconds < 86_400) {
+    return formatter.format(Math.round(diffMs / 3_600_000), "hour");
+  }
+  if (absSeconds < 604_800) {
+    return formatter.format(Math.round(diffMs / 86_400_000), "day");
+  }
+  if (absSeconds < 2_592_000) {
+    return formatter.format(Math.round(diffMs / 604_800_000), "week");
+  }
+  if (absSeconds < 31_536_000) {
+    return formatter.format(Math.round(diffMs / 2_592_000_000), "month");
+  }
+  return formatter.format(Math.round(diffMs / 31_536_000_000), "year");
 }
 
 export function formatIncreasePeriod(period: number): string {

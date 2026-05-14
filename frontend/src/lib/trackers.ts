@@ -5,7 +5,9 @@ export function parseNumber(value: string, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-export function buildEntryForms(trackers: Tracker[]): Record<number, EntryForm> {
+export function buildEntryForms(
+  trackers: Tracker[],
+): Record<number, EntryForm> {
   const nextForms: Record<number, EntryForm> = {};
   for (const tracker of trackers) {
     nextForms[tracker.id] = defaultEntryForm(tracker);
@@ -13,7 +15,10 @@ export function buildEntryForms(trackers: Tracker[]): Record<number, EntryForm> 
   return nextForms;
 }
 
-export function syncEntryForms(trackers: Tracker[], current: Record<number, EntryForm>): Record<number, EntryForm> {
+export function syncEntryForms(
+  trackers: Tracker[],
+  current: Record<number, EntryForm>,
+): Record<number, EntryForm> {
   const nextForms: Record<number, EntryForm> = {};
 
   for (const tracker of trackers) {
@@ -25,15 +30,31 @@ export function syncEntryForms(trackers: Tracker[], current: Record<number, Entr
 
 export function defaultEntryForm(tracker: Tracker): EntryForm {
   return {
-    amount: tracker.default_amount != null ? `${tracker.default_amount}` : tracker.kind === "elapsed" ? "" : "1",
+    amount:
+      tracker.default_amount != null
+        ? `${tracker.default_amount}`
+        : tracker.kind === "elapsed"
+          ? ""
+          : "1",
     effectiveDate: toDateTimeLocalValue(new Date()),
     note: "",
   };
 }
 
-export const unitPresetOptions = ["minutes", "hours", "days", "weeks", "months", "sessions", "items", "custom"] as const;
+export const unitPresetOptions = [
+  "minutes",
+  "hours",
+  "days",
+  "weeks",
+  "months",
+  "sessions",
+  "items",
+  "custom",
+] as const;
 
-export function defaultUnitPreset(kind: Tracker["kind"]): TrackerFormState["unitPreset"] {
+export function defaultUnitPreset(
+  kind: Tracker["kind"],
+): TrackerFormState["unitPreset"] {
   switch (kind) {
     case "duration":
       return "minutes";
@@ -47,12 +68,18 @@ export function defaultUnitPreset(kind: Tracker["kind"]): TrackerFormState["unit
   }
 }
 
-export function normalizeUnitPreset(unit: string): TrackerFormState["unitPreset"] {
+export function normalizeUnitPreset(
+  unit: string,
+): TrackerFormState["unitPreset"] {
   const normalized = unit.trim().toLowerCase();
-  return (unitPresetOptions as readonly string[]).includes(normalized) ? (normalized as TrackerFormState["unitPreset"]) : "custom";
+  return (unitPresetOptions as readonly string[]).includes(normalized)
+    ? (normalized as TrackerFormState["unitPreset"])
+    : "custom";
 }
 
-export function resolveTrackerUnit(form: Pick<TrackerFormState, "unit" | "unitPreset">): string {
+export function resolveTrackerUnit(
+  form: Pick<TrackerFormState, "unit" | "unitPreset">,
+): string {
   return form.unitPreset === "custom" ? form.unit.trim() : form.unitPreset;
 }
 
@@ -64,7 +91,8 @@ export function trackerFormFromTracker(tracker: Tracker) {
     unitPreset: normalizeUnitPreset(tracker.unit),
     unit: tracker.unit,
     initialValue: `${tracker.initial_value}`,
-    defaultAmount: tracker.default_amount == null ? "" : `${tracker.default_amount}`,
+    defaultAmount:
+      tracker.default_amount == null ? "" : `${tracker.default_amount}`,
     increaseAmount: `${tracker.increase_amount}`,
     increasePeriod: `${tracker.increase_period}`,
     targetValue: tracker.target_value == null ? "" : `${tracker.target_value}`,
@@ -80,4 +108,16 @@ export function toDateTimeLocalValue(date: Date) {
   const minutes = `${date.getMinutes()}`.padStart(2, "0");
 
   return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+export function toDateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+export function toDateTimeInputValue(date: Date) {
+  return toDateTimeLocalValue(date);
 }

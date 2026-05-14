@@ -9,7 +9,8 @@
     "types": ["@solidjs/start/env", "vite/client", "node"],
     "strict": true,
     "isolatedModules": true,
-    "noEmit": true
+    "noEmit": true,
+    "skipLibCheck": true
   },
   "include": ["src", "app.config.ts"]
 }

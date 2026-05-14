@@ -1,9 +1,10 @@
 import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { cn } from "./ui";
 
-export function StatusBar(props: { message: string }) {
+export function StatusBar(props: { message: string; tone?: "info" | "error" }) {
   const [visibleMessage, setVisibleMessage] = createSignal("");
   let hideTimer: number | undefined;
+  const isError = () => props.tone === "error" || /^error[:\s]/i.test(props.message) || /^failed[:\s]/i.test(props.message);
 
   createEffect(() => {
     const message = props.message.trim();

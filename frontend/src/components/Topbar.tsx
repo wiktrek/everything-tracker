@@ -3,14 +3,13 @@ import { Show } from "solid-js";
 import type { User } from "../lib/types";
 import { buttonGhost, cn, pageWrap } from "./ui";
 
-export function Topbar(props: {
-  user: User | null;
-  onLogout: () => void;
-}) {
+export function Topbar(props: { user: User | null; onLogout: () => void }) {
   const location = useLocation();
 
   const navClass = (path: string) => {
-    const active = location.pathname === path || (path !== "/" && location.pathname.startsWith(path));
+    const active =
+      location.pathname === path ||
+      (path !== "/" && location.pathname.startsWith(path));
     return cn(
       "rounded-full border px-3 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-[rgba(137,164,106,0.24)]",
       active
@@ -21,14 +20,23 @@ export function Topbar(props: {
 
   return (
     <header class="sticky top-0 z-20 border-b border-(--page-border) bg-(--page-surface) backdrop-blur-xl">
-      <div class={cn(pageWrap, "flex flex-wrap items-center justify-between gap-3 py-4")}>
+      <div
+        class={cn(
+          pageWrap,
+          "flex flex-wrap items-center justify-between gap-3 py-4",
+        )}
+      >
         <A href="/" class="flex items-center gap-3">
           <span class="flex h-10 w-10 items-center justify-center rounded-2xl border border-(--accent) bg-(--accent) text-sm font-semibold text-(--background) shadow-sm">
             ET
           </span>
           <span class="grid leading-tight">
-            <span class="text-sm font-semibold tracking-tight text-(--page-text)">Everything Tracker</span>
-            <span class="text-xs text-(--page-text-muted)">A tracker-first workspace</span>
+            <span class="text-sm font-semibold tracking-tight text-(--page-text)">
+              Everything Tracker
+            </span>
+            <span class="text-xs text-(--page-text-muted)">
+              A tracker-first workspace
+            </span>
           </span>
         </A>
 
@@ -36,6 +44,9 @@ export function Topbar(props: {
           <nav class="flex flex-wrap items-center gap-2">
             <A href="/" class={navClass("/")}>
               Trackers
+            </A>
+            <A href="/journal" class={navClass("/journal")}>
+              Journal
             </A>
             <A href="/graphs" class={navClass("/graphs")}>
               Charts

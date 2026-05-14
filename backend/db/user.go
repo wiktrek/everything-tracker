@@ -186,13 +186,29 @@ func (r *UserRepository) UpdateProfileByUsername(ctx context.Context, username s
 			return User{}, err
 		}
 	} else {
-		if _, err := tx.ExecContext(
+		result, err := tx.ExecContext(
 			ctx,
 			`UPDATE settings SET is_public = $1 WHERE id = $2`,
 			newIsPublic,
 			settingsID.Int64,
-		); err != nil {
+		)
+		if err != nil {
 			return User{}, err
+		}
+
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return User{}, err
+		}
+		if affected == 0 {
+			newSettingsID, err := createSettingsTx(tx, newIsPublic)
+			if err != nil {
+				return User{}, err
+			}
+
+			if _, err := tx.ExecContext(ctx, `UPDATE users SET settings = $1 WHERE id = $2`, newSettingsID, userID); err != nil {
+				return User{}, err
+			}
 		}
 	}
 

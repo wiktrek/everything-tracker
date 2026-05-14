@@ -746,6 +746,34 @@ func (r *TrackerRepository) ListAllEntryExportsByUser(ctx context.Context, userI
 	return entries, nil
 }
 
+func filterTrackersByKind(trackers []Tracker, kind *TrackerKind) []Tracker {
+	if kind == nil {
+		return trackers
+	}
+
+	filtered := make([]Tracker, 0, len(trackers))
+	for _, tracker := range trackers {
+		if tracker.Kind == *kind {
+			filtered = append(filtered, tracker)
+		}
+	}
+	return filtered
+}
+
+func filterEntryExportsByKind(entries []TrackerEntryExport, kind *TrackerKind) []TrackerEntryExport {
+	if kind == nil {
+		return entries
+	}
+
+	filtered := make([]TrackerEntryExport, 0, len(entries))
+	for _, entry := range entries {
+		if entry.TrackerKind == *kind {
+			filtered = append(filtered, entry)
+		}
+	}
+	return filtered
+}
+
 func isValidIncreasePeriod(value int) bool {
 	return value >= IncreasePeriodDay && value <= IncreasePeriodYear
 }
@@ -813,11 +841,12 @@ func (r *TrackerRepository) DeleteEntry(ctx context.Context, userID, trackerID, 
 	return nil
 }
 
-func (r *TrackerRepository) WriteTrackersCSV(ctx context.Context, userID int64, w io.Writer) error {
+func (r *TrackerRepository) WriteTrackersCSV(ctx context.Context, userID int64, kind *TrackerKind, w io.Writer) error {
 	trackers, err := r.ListByUser(ctx, userID, true)
 	if err != nil {
 		return err
 	}
+	trackers = filterTrackersByKind(trackers, kind)
 
 	csvWriter := csv.NewWriter(w)
 	if err := csvWriter.Write([]string{
@@ -856,64 +885,35 @@ func (r *TrackerRepository) WriteTrackersCSV(ctx context.Context, userID int64, 
 	return csvWriter.Error()
 }
 
-func (r *TrackerRepository) WriteEntriesCSV(ctx context.Context, userID int64, w io.Writer) error {
-	rows, err := r.db.QueryContext(
-		ctx,
-		`SELECT e.id, e.tracker_id, t.name, t.kind, e.amount, e.occurred_at, e.effective_date, e.note, e.metadata, e.created_at
-		 FROM tracker_entries e
-		 JOIN trackers t ON t.id = e.tracker_id
-		 WHERE e.user_id = $1 AND t.user_id = $1
-		 ORDER BY e.occurred_at DESC, e.id DESC`,
-		userID,
-	)
+func (r *TrackerRepository) WriteEntriesCSV(ctx context.Context, userID int64, kind *TrackerKind, w io.Writer) error {
+	entries, err := r.ListAllEntryExportsByUser(ctx, userID)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	entries = filterEntryExportsByKind(entries, kind)
 
 	csvWriter := csv.NewWriter(w)
 	if err := csvWriter.Write([]string{
-		"entry_id", "tracker_id", "tracker_name", "tracker_kind", "amount", "occurred_at", "effective_date", "note", "metadata", "created_at",
+		"entry_id", "tracker_id", "tracker_name", "tracker_kind", "amount", "occurred_at", "effective_date", "note", "created_at",
 	}); err != nil {
 		return err
 	}
 
-	for rows.Next() {
-		var (
-			entryID       int64
-			trackerID     int64
-			trackerName   string
-			trackerKind   string
-			amount        float64
-			occurredAt    time.Time
-			effectiveDate sql.NullTime
-			note          string
-			metadata      []byte
-			createdAt     time.Time
-		)
-		if err := rows.Scan(&entryID, &trackerID, &trackerName, &trackerKind, &amount, &occurredAt, &effectiveDate, &note, &metadata, &createdAt); err != nil {
-			return err
-		}
-
+	for _, entry := range entries {
 		record := []string{
-			fmt.Sprintf("%d", entryID),
-			fmt.Sprintf("%d", trackerID),
-			trackerName,
-			trackerKind,
-			formatFloat(amount),
-			occurredAt.Format(time.RFC3339),
-			formatOptionalNullTime(effectiveDate),
-			note,
-			string(normalizeJSONBytes(metadata)),
-			createdAt.Format(time.RFC3339),
+			fmt.Sprintf("%d", entry.ID),
+			fmt.Sprintf("%d", entry.TrackerID),
+			entry.TrackerName,
+			string(entry.TrackerKind),
+			formatFloat(entry.Amount),
+			entry.OccurredAt.Format(time.RFC3339),
+			formatOptionalTime(entry.EffectiveDate),
+			entry.Note,
+			entry.CreatedAt.Format(time.RFC3339),
 		}
 		if err := csvWriter.Write(record); err != nil {
 			return err
 		}
-	}
-
-	if err := rows.Err(); err != nil {
-		return err
 	}
 
 	csvWriter.Flush()

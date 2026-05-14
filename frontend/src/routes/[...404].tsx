@@ -1,8 +1,17 @@
 import { A, useLocation } from "@solidjs/router";
 import { cn, pageTitle, sectionKicker, shellPanel, textSoft, buttonSecondary } from "../components/ui";
+import { PublicProfileView } from "./@[username]";
 
 export default function NotFoundRoute() {
   const location = useLocation();
+  const publicProfileUsername = () => {
+    const match = location.pathname.match(/^\/@([^/]+)$/);
+    return match ? decodeURIComponent(match[1]) : null;
+  };
+
+  if (publicProfileUsername()) {
+    return <PublicProfileView username={publicProfileUsername()!} />;
+  }
 
   return (
     <section class="grid gap-6">

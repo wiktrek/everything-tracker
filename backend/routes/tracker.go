@@ -50,6 +50,29 @@ type createTrackerEntryRequest struct {
 }
 
 func registerTrackerRoutes(r *gin.Engine, userDB *db.UserRepository, trackerDB *db.TrackerRepository) {
+	parseExportKind := func(c *gin.Context) (*db.TrackerKind, bool) {
+		raw := c.Query("kind")
+		if raw == "" {
+			return nil, true
+		}
+
+		kind := db.TrackerKind(raw)
+		switch kind {
+		case db.TrackerKindBalance, db.TrackerKindDuration, db.TrackerKindCount, db.TrackerKindElapsed:
+			return &kind, true
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"message": "invalid tracker kind"})
+			return nil, false
+		}
+	}
+
+	exportFilePrefix := func(kind *db.TrackerKind) string {
+		if kind == nil {
+			return "all"
+		}
+		return string(*kind)
+	}
+
 	r.GET("/api/trackers", func(c *gin.Context) {
 		user, ok := requireAuthenticatedUser(c, userDB)
 		if !ok {
@@ -359,10 +382,14 @@ func registerTrackerRoutes(r *gin.Engine, userDB *db.UserRepository, trackerDB *
 		if !ok {
 			return
 		}
+		kind, valid := parseExportKind(c)
+		if !valid {
+			return
+		}
 
 		c.Header("Content-Type", "text/csv; charset=utf-8")
-		c.Header("Content-Disposition", `attachment; filename="trackers.csv"`)
-		if err := trackerDB.WriteTrackersCSV(c.Request.Context(), user.ID, c.Writer); err != nil {
+		c.Header("Content-Disposition", `attachment; filename="`+exportFilePrefix(kind)+`-trackers.csv"`)
+		if err := trackerDB.WriteTrackersCSV(c.Request.Context(), user.ID, kind, c.Writer); err != nil {
 			c.Status(http.StatusInternalServerError)
 		}
 	})
@@ -372,10 +399,14 @@ func registerTrackerRoutes(r *gin.Engine, userDB *db.UserRepository, trackerDB *
 		if !ok {
 			return
 		}
+		kind, valid := parseExportKind(c)
+		if !valid {
+			return
+		}
 
 		c.Header("Content-Type", "text/csv; charset=utf-8")
-		c.Header("Content-Disposition", `attachment; filename="tracker-entries.csv"`)
-		if err := trackerDB.WriteEntriesCSV(c.Request.Context(), user.ID, c.Writer); err != nil {
+		c.Header("Content-Disposition", `attachment; filename="`+exportFilePrefix(kind)+`-tracker-entries.csv"`)
+		if err := trackerDB.WriteEntriesCSV(c.Request.Context(), user.ID, kind, c.Writer); err != nil {
 			c.Status(http.StatusInternalServerError)
 		}
 	})
@@ -383,6 +414,10 @@ func registerTrackerRoutes(r *gin.Engine, userDB *db.UserRepository, trackerDB *
 	r.GET("/api/export.json", func(c *gin.Context) {
 		user, ok := requireAuthenticatedUser(c, userDB)
 		if !ok {
+			return
+		}
+		kind, valid := parseExportKind(c)
+		if !valid {
 			return
 		}
 
@@ -397,10 +432,47 @@ func registerTrackerRoutes(r *gin.Engine, userDB *db.UserRepository, trackerDB *
 			return
 		}
 
+		trackers = dbFilterTrackersByKind(trackers, kind)
+		entries = dbFilterEntryExportsByKind(entries, kind)
+
+		if kind != nil {
+			c.Header("Content-Disposition", `attachment; filename="`+exportFilePrefix(kind)+`-export.json"`)
+		} else {
+			c.Header("Content-Disposition", `attachment; filename="all-export.json"`)
+		}
+
 		c.JSON(http.StatusOK, gin.H{
 			"user":     mapAccountResponse(user),
 			"trackers": mapExportTrackerRows(trackers),
 			"entries":  mapExportEntryRows(entries),
 		})
 	})
+}
+
+func dbFilterTrackersByKind(trackers []db.Tracker, kind *db.TrackerKind) []db.Tracker {
+	if kind == nil {
+		return trackers
+	}
+
+	filtered := make([]db.Tracker, 0, len(trackers))
+	for _, tracker := range trackers {
+		if tracker.Kind == *kind {
+			filtered = append(filtered, tracker)
+		}
+	}
+	return filtered
+}
+
+func dbFilterEntryExportsByKind(entries []db.TrackerEntryExport, kind *db.TrackerKind) []db.TrackerEntryExport {
+	if kind == nil {
+		return entries
+	}
+
+	filtered := make([]db.TrackerEntryExport, 0, len(entries))
+	for _, entry := range entries {
+		if entry.TrackerKind == *kind {
+			filtered = append(filtered, entry)
+		}
+	}
+	return filtered
 }

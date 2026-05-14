@@ -49,6 +49,32 @@ export type TrackerEntry = {
   note: string;
 };
 
+export type JournalEntry = {
+  id: number;
+  occurred_at: string;
+  title: string;
+  note: string;
+  created_at: string;
+};
+
+export type ActivityItem = {
+  id: number;
+  kind: "tracker_entry" | "journal_entry";
+  occurred_at: string;
+  created_at: string;
+  tracker_id?: number;
+  tracker_name: string;
+  tracker_kind?: TrackerKind;
+  tracker_unit: string;
+  tracker_color: string;
+  amount?: number;
+  note: string;
+  title: string;
+  effective_date?: string;
+  journal_entry_id?: number;
+  tracker_entry_id?: number;
+};
+
 export type SessionResponse = {
   authenticated: boolean;
   csrf_token: string;
@@ -58,6 +84,10 @@ export type SessionResponse = {
 export type PublicProfileResponse = {
   profile: PublicProfile;
   trackers: Tracker[];
+};
+
+export type ActivityResponse = {
+  items: ActivityItem[];
 };
 
 export type ExportTrackerRow = {
@@ -103,6 +133,12 @@ export type EntryForm = {
   note: string;
 };
 
+export type JournalForm = {
+  occurredAt: string;
+  title: string;
+  note: string;
+};
+
 export type AuthFormState = {
   username: string;
   email: string;
@@ -125,7 +161,15 @@ export type TrackerFormState = {
   name: string;
   description: string;
   kind: "balance" | "duration" | "count" | "elapsed";
-  unitPreset: "minutes" | "hours" | "days" | "weeks" | "months" | "sessions" | "items" | "custom";
+  unitPreset:
+    | "minutes"
+    | "hours"
+    | "days"
+    | "weeks"
+    | "months"
+    | "sessions"
+    | "items"
+    | "custom";
   unit: string;
   initialValue: string;
   defaultAmount: string;

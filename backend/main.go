@@ -26,6 +26,8 @@ func main() {
 	r := gin.Default()
 	userDB := db.NewUserRepository(database)
 	trackerDB := db.NewTrackerRepository(database)
-	routes.Register(r, userDB, trackerDB)
+	journalDB := db.NewJournalRepository(database)
+	activityDB := db.NewActivityRepository(database)
+	routes.Register(r, userDB, trackerDB, journalDB, activityDB)
 	r.Run()
 }

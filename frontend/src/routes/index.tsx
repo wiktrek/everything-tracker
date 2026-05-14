@@ -1,7 +1,14 @@
 import { Show } from "solid-js";
 import { Dashboard } from "../components/Dashboard";
 import { useAppContext } from "../lib/app-context";
-import { Button, Input, cn, sectionKicker, shellPanel, textSoft } from "../components/ui";
+import {
+  Button,
+  Input,
+  cn,
+  sectionKicker,
+  shellPanel,
+  textSoft,
+} from "../components/ui";
 
 export default function HomeRoute() {
   const ctx = useAppContext();
@@ -16,24 +23,40 @@ export default function HomeRoute() {
             <div class="flex items-baseline justify-between gap-3 border-b border-(--page-border) p-5">
               <div>
                 <p class={sectionKicker}>Account</p>
-                <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">{ctx.authMode() === "register" ? "Create account" : "Sign in"}</h2>
+                <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">
+                  {ctx.authMode() === "register" ? "Create account" : "Sign in"}
+                </h2>
               </div>
               <button
-                class={cn("text-sm font-medium transition hover:text-(--page-text)", textSoft)}
+                class={cn(
+                  "text-sm font-medium transition hover:text-(--page-text)",
+                  textSoft,
+                )}
                 type="button"
-                onClick={() => ctx.setAuthMode(ctx.authMode() === "register" ? "login" : "register")}
+                onClick={() =>
+                  ctx.setAuthMode(
+                    ctx.authMode() === "register" ? "login" : "register",
+                  )
+                }
               >
-                {ctx.authMode() === "register" ? "Use existing account" : "Create one"}
+                {ctx.authMode() === "register"
+                  ? "Use existing account"
+                  : "Create one"}
               </button>
             </div>
 
             <form class="grid gap-4 p-5" onSubmit={ctx.submitAuthForm}>
-              <p class={cn("text-sm", textSoft)}>Sign in to add entries, adjust tracker settings, and keep important values in one place.</p>
+              <p class={cn("text-sm", textSoft)}>
+                Sign in to add entries, adjust tracker settings, and keep
+                important values in one place.
+              </p>
               <label class="grid gap-1.5 text-sm font-medium text-(--page-text-soft)">
                 <span>Username</span>
                 <Input
                   value={ctx.authForm.username}
-                  onInput={(event) => ctx.setAuthForm("username", event.currentTarget.value)}
+                  onInput={(event) =>
+                    ctx.setAuthForm("username", event.currentTarget.value)
+                  }
                   placeholder="username"
                   required
                 />
@@ -45,7 +68,9 @@ export default function HomeRoute() {
                   <Input
                     type="email"
                     value={ctx.authForm.email}
-                    onInput={(event) => ctx.setAuthForm("email", event.currentTarget.value)}
+                    onInput={(event) =>
+                      ctx.setAuthForm("email", event.currentTarget.value)
+                    }
                     placeholder="you@example.com"
                     required
                   />
@@ -57,7 +82,9 @@ export default function HomeRoute() {
                 <Input
                   type="password"
                   value={ctx.authForm.password}
-                  onInput={(event) => ctx.setAuthForm("password", event.currentTarget.value)}
+                  onInput={(event) =>
+                    ctx.setAuthForm("password", event.currentTarget.value)
+                  }
                   placeholder="Use your real password"
                   required
                 />
@@ -75,6 +102,8 @@ export default function HomeRoute() {
         <Dashboard
           user={currentUser()}
           trackers={ctx.trackers()}
+          activityItems={ctx.activityItems()}
+          journalEntries={ctx.journalEntries()}
           entryForms={ctx.entryForms()}
           entriesByTracker={ctx.entriesByTracker()}
           submitting={ctx.submitting()}
@@ -83,8 +112,10 @@ export default function HomeRoute() {
           onAddEntry={ctx.addEntry}
           onArchive={ctx.archiveTracker}
           onDelete={ctx.deleteTracker}
+          onLoadActivity={ctx.loadActivity}
           onLoadEntries={ctx.loadEntries}
           onDeleteEntry={ctx.deleteEntry}
+          onLoadJournalEntries={ctx.loadJournalEntries}
           trackerForm={ctx.trackerForm}
           onTrackerFormChange={ctx.setTrackerForm}
           onCreateTracker={ctx.createTracker}

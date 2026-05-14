@@ -16,7 +16,7 @@ function Shell(props: RouteSectionProps) {
   return (
     <AppProvider value={state}>
       <div class="min-h-screen bg-(--page-bg) text-(--page-text)">
-        <Topbar user={state.user()} onLogout={state.logout} />
+        <Topbar user={state.user() ?? null} onLogout={state.logout} />
         <main class={pageWrap}>
           <ToastStack message={state.status()} />
           <Suspense>{props.children}</Suspense>

@@ -87,5 +87,9 @@ func EnsureSchema(db *sql.DB) error {
 		return fmt.Errorf("create tracker tables: %w", err)
 	}
 
+	if err := ensureJournalTable(db); err != nil {
+		return fmt.Errorf("create journal table: %w", err)
+	}
+
 	return nil
 }
