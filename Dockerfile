@@ -21,6 +21,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o /bin/tracker .
 FROM alpine:3.22
 RUN adduser -D -u 10001 appuser
 WORKDIR /app
+ENV PRODUCTION=true
 COPY --from=backend-builder /bin/tracker /app/tracker
 COPY --from=backend-builder /app/backend/web/dist /app/web/dist
 EXPOSE 8080

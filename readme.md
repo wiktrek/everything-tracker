@@ -18,12 +18,21 @@ cd backend
 go run .
 ```
 
+To expose the backend to other devices on the same network when self-hosting:
+```bash
+cd backend
+PRODUCTION=true go run .
+```
+
+This switches Gin to release mode and binds the server to `0.0.0.0:8080` by default. You can override the bind address with `HOST` and the port with `PORT`.
+
 ## Run with Docker (app + Postgres)
 ```bash
 docker compose up --build
 ```
 
 The app is available on `http://localhost:8080`.
+Docker runs the backend with `PRODUCTION=true`, so Gin uses release mode and the server binds to `0.0.0.0:8080` inside the container by default.
 
 Default Docker DB connection:
 - `DB_URL=postgres://tracker:tracker@db:5432/tracker?sslmode=disable`
