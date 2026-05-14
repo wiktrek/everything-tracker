@@ -2,6 +2,9 @@
 
 Go backend with a Solid frontend for personal tracking that is not limited to study debt.
 
+# How to contribute
+Contact me through [email](mailto:me@wiktrek.xyz) or [matrix](https://matrix.to/#/@wiktrek:matrix.org) or just open up a pull request or open an issue.
+
 # How to run everything tracker
 Build the frontend
 ```bash
@@ -30,9 +33,10 @@ Before using outside local development, change `AUTH_COOKIE_SECRET` in `docker-c
 - [x] fix exports
 - [x] fix public profiles
 - [x] docker
+- [x] mobile
 - [ ] refactor the code
 - [ ] keybinds
 - [ ] tags
-- [ ] mobile
 - [ ] cache'ing
+
 [Color palette](https://www.realtimecolors.com/?colors=f5f1ef-100c0a-c7b3a3-5a623c-89a46a&fonts=Inter-Inter)

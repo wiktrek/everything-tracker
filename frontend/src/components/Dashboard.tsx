@@ -21,6 +21,9 @@ import {
   cn,
   fieldLabel,
   inputClass,
+  modalOverlay,
+  modalPanel,
+  modalShell,
   pageTitle,
   sectionKicker,
   shellPanel,
@@ -274,7 +277,7 @@ export function Dashboard(props: {
   }
 
   return (
-    <section class="mx-auto w-full max-w-6xl px-1 py-2 sm:py-6">
+    <section class="mx-auto w-full max-w-6xl px-0 py-1 sm:px-1 sm:py-6">
       <header class="mb-6">
         <p class={textMuted}>
           {new Date().toLocaleDateString(undefined, {
@@ -293,39 +296,41 @@ export function Dashboard(props: {
       </header>
 
       <p class={sectionKicker}>Filter</p>
-      <div class="mt-2 inline-flex items-center gap-1 rounded-full border border-(--page-border) bg-(--page-surface-soft) p-1">
-        <For each={tabs}>
-          {(tab) => {
-            const active = () => filter() === tab.id;
-            return (
-              <button
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                class={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                  active()
-                    ? "shadow-sm"
-                    : "text-(--page-text-muted) hover:text-(--page-text)",
-                )}
-                style={
-                  tab.id === "all"
-                    ? active()
-                      ? {
-                          "background-color": "var(--accent)",
-                          color: "var(--background)",
-                        }
-                      : undefined
-                    : trackerKindBadgeStyle(tab.id, active())
-                }
-              >
-                {tab.label}
-                <span class="ml-1.5 tabular-nums opacity-70">
-                  {counts()[tab.id]}
-                </span>
-              </button>
-            );
-          }}
-        </For>
+      <div class="-mx-1 mt-2 overflow-x-auto px-1 pb-1">
+        <div class="inline-flex min-w-max items-center gap-1 rounded-full border border-(--page-border) bg-(--page-surface-soft) p-1">
+          <For each={tabs}>
+            {(tab) => {
+              const active = () => filter() === tab.id;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  class={cn(
+                    "rounded-full px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors",
+                    active()
+                      ? "shadow-sm"
+                      : "text-(--page-text-muted) hover:text-(--page-text)",
+                  )}
+                  style={
+                    tab.id === "all"
+                      ? active()
+                        ? {
+                            "background-color": "var(--accent)",
+                            color: "var(--background)",
+                          }
+                        : undefined
+                      : trackerKindBadgeStyle(tab.id, active())
+                  }
+                >
+                  {tab.label}
+                  <span class="ml-1.5 tabular-nums opacity-70">
+                    {counts()[tab.id]}
+                  </span>
+                </button>
+              );
+            }}
+          </For>
+        </div>
       </div>
 
       <div class="mt-8 grid gap-5 lg:grid-cols-[1fr_0.85fr] lg:items-start">
@@ -377,7 +382,7 @@ export function Dashboard(props: {
                   Timeline menu
                 </button>
                 <Show when={timelineOpen()}>
-                  <div class="absolute right-0 z-20 mt-2 w-88 rounded-2xl border border-(--page-border) bg-(--page-surface) p-2 shadow-xl">
+                  <div class="absolute right-0 z-20 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-(--page-border) bg-(--page-surface) p-2 shadow-xl">
                     <div class="flex items-center justify-between border-b border-(--page-border) px-2 pb-2">
                       <p class="text-xs font-semibold uppercase tracking-[0.18em] text-(--page-text-muted)">
                         Recent events
@@ -470,10 +475,10 @@ export function Dashboard(props: {
                 <p class="mt-1 text-xs text-(--page-text-soft)">
                   Use comma-separated entry counts.
                 </p>
-                <div class="mt-2 flex gap-2">
+                <div class="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    class={cn(buttonSecondary, "h-9 px-3 text-xs")}
+                    class={cn(buttonSecondary, "px-3 text-xs")}
                     onClick={openCheckpointMenu}
                   >
                     Edit checkpoints
@@ -572,9 +577,9 @@ export function Dashboard(props: {
       </p>
 
       <Show when={newTrackerOpen()}>
-        <div class="fixed inset-0 z-50 bg-[rgba(16,12,10,0.58)] p-4 backdrop-blur-sm">
-          <div class="mx-auto mt-6 w-full max-w-4xl">
-            <div class={shellPanel}>
+        <div class={modalOverlay}>
+          <div class={modalShell}>
+            <div class={cn(shellPanel, modalPanel, "max-w-4xl")}>
               <div class="flex items-center justify-between border-b border-(--page-border) p-5">
                 <div>
                   <p class={sectionKicker}>Trackers</p>
@@ -590,7 +595,7 @@ export function Dashboard(props: {
                   Close
                 </button>
               </div>
-              <div class="grid gap-6 p-5 lg:grid-cols-[0.9fr_1.1fr]">
+              <div class="grid max-h-[calc(100vh-9rem)] gap-6 overflow-y-auto p-4 sm:p-5 lg:grid-cols-[0.9fr_1.1fr]">
                 <div>
                   <p class={sectionKicker}>Presets</p>
                   <div class="mt-3">
@@ -620,9 +625,9 @@ export function Dashboard(props: {
           const form = () =>
             props.entryForms[tracker().id] ?? defaultEntryForm(tracker());
           return (
-            <div class="fixed inset-0 z-50 bg-[rgba(16,12,10,0.58)] p-4 backdrop-blur-sm">
-              <div class="mx-auto mt-6 w-full max-w-xl">
-                <div class={shellPanel}>
+            <div class={modalOverlay}>
+              <div class={modalShell}>
+                <div class={cn(shellPanel, modalPanel, "max-w-xl")}>
                   <div class="flex items-center justify-between border-b border-(--page-border) p-5">
                     <div>
                       <p class={sectionKicker}>Entries</p>
@@ -638,12 +643,12 @@ export function Dashboard(props: {
                       Close
                     </button>
                   </div>
-                  <div class="grid gap-3 p-5">
+                  <div class="grid max-h-[calc(100vh-9rem)] gap-3 overflow-y-auto p-4 sm:p-5">
                     <Show when={tracker().kind !== "elapsed"}>
                       <label class={fieldLabel}>
                         <span>Amount</span>
                         <input
-                          class={cn(inputClass, "h-9")}
+                          class={inputClass}
                           type="number"
                           step="1"
                           value={form().amount}
@@ -658,7 +663,7 @@ export function Dashboard(props: {
                     <label class={fieldLabel}>
                       <span>Note</span>
                       <input
-                        class={cn(inputClass, "h-9")}
+                        class={inputClass}
                         value={form().note}
                         onInput={(event) =>
                           props.onFormChange(tracker().id, {
@@ -671,7 +676,7 @@ export function Dashboard(props: {
                     <label class={fieldLabel}>
                       <span>Date &amp; time</span>
                       <input
-                        class={cn(inputClass, "h-9")}
+                        class={inputClass}
                         type="datetime-local"
                         value={form().effectiveDate}
                         onInput={(event) =>
@@ -682,7 +687,7 @@ export function Dashboard(props: {
                       />
                     </label>
                     <button
-                      class={cn(buttonPrimary, "h-9 px-3")}
+                      class={cn(buttonPrimary, "w-full justify-center px-3 sm:w-auto")}
                       disabled={props.submitting}
                       type="button"
                       onClick={submitEntryFromMenu}
@@ -698,9 +703,9 @@ export function Dashboard(props: {
       </Show>
 
       <Show when={checkpointMenuOpen()}>
-        <div class="fixed inset-0 z-50 bg-[rgba(16,12,10,0.58)] p-4 backdrop-blur-sm">
-          <div class="mx-auto mt-6 w-full max-w-xl">
-            <div class={shellPanel}>
+        <div class={modalOverlay}>
+          <div class={modalShell}>
+            <div class={cn(shellPanel, modalPanel, "max-w-xl")}>
               <div class="flex items-center justify-between border-b border-(--page-border) p-5">
                 <div>
                   <p class={sectionKicker}>Milestones</p>
@@ -716,11 +721,11 @@ export function Dashboard(props: {
                   Close
                 </button>
               </div>
-              <div class="grid gap-3 p-5">
+              <div class="grid max-h-[calc(100vh-9rem)] gap-3 overflow-y-auto p-4 sm:p-5">
                 <label class={fieldLabel}>
                   <span>Tracker</span>
                   <select
-                    class={cn(inputClass, "h-9")}
+                    class={inputClass}
                     value={checkpointMenuTrackerId() ?? ""}
                     onChange={(event) =>
                       setCheckpointMenuTrackerId(Number(event.currentTarget.value))
@@ -739,7 +744,7 @@ export function Dashboard(props: {
                     value={checkpointInput()}
                     onInput={(event) => setCheckpointInput(event.currentTarget.value)}
                     placeholder="e.g. 10"
-                    class={cn(inputClass, "h-9")}
+                    class={inputClass}
                   />
                 </label>
                 <p class="text-xs text-(--page-text-soft)">
@@ -747,7 +752,7 @@ export function Dashboard(props: {
                 </p>
                 <button
                   type="button"
-                  class={cn(buttonPrimary, "h-9 px-3")}
+                  class={cn(buttonPrimary, "w-full justify-center px-3 sm:w-auto")}
                   onClick={addCheckpointToTracker}
                 >
                   Add checkpoint
@@ -763,7 +768,7 @@ export function Dashboard(props: {
                           {(value) => (
                             <button
                               type="button"
-                              class={cn(buttonSecondary, "h-8 px-2 text-xs")}
+                              class={cn(buttonSecondary, "min-h-9 px-2 text-xs")}
                               onClick={() =>
                                 removeCheckpointFromTracker(trackerId(), value)
                               }

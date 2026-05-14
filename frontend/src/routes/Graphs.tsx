@@ -480,9 +480,9 @@ export default function GraphsRoute() {
                       : undefined
                   }
                 >
-                  <div class="flex items-center justify-between gap-3">
-                    <div>
-                      <p class="text-sm font-semibold">{tracker.name}</p>
+                  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0">
+                      <p class="truncate text-sm font-semibold">{tracker.name}</p>
                       <p
                         class={cn(
                           "mt-1 text-xs",
@@ -494,7 +494,7 @@ export default function GraphsRoute() {
                         {trackerKindLabel(tracker.kind)}
                       </p>
                     </div>
-                    <span class="text-sm font-semibold">
+                    <span class="text-sm font-semibold sm:text-right">
                       {renderSummary(tracker, ctx.tick())}
                     </span>
                   </div>

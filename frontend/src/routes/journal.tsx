@@ -140,8 +140,8 @@ export default function JournalRoute() {
                         <For each={group.entries}>
                           {(entry) => (
                             <article class="rounded-xl border border-(--page-border) bg-(--page-surface) p-4">
-                              <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
+                              <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                <div class="min-w-0 flex-1">
                                   <p class="text-xs font-medium uppercase tracking-[0.14em] text-(--page-text-muted)">
                                     {formatTime(entry.occurred_at)}
                                   </p>
@@ -157,7 +157,7 @@ export default function JournalRoute() {
                                 <button
                                   class={cn(
                                     buttonDestructive,
-                                    "h-8 px-3 text-xs",
+                                    "self-start px-3 text-xs sm:self-auto",
                                   )}
                                   type="button"
                                   onClick={() =>

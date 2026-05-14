@@ -76,7 +76,7 @@ export default function SettingsRoute() {
           </form>
 
           <div class="grid gap-3 rounded-xl border border-(--page-border) bg-(--page-surface-muted) px-4 py-4">
-            <div class="flex items-start justify-between gap-4">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p class="text-sm font-medium text-(--page-text)">Profile visibility</p>
                 <p class={cn("mt-1 text-sm", textSoft)}>
@@ -91,7 +91,7 @@ export default function SettingsRoute() {
               </div>
 
               <button
-                class={cn(isPublic() ? buttonSecondary : buttonPrimary, "shrink-0")}
+                class={cn(isPublic() ? buttonSecondary : buttonPrimary, "w-full shrink-0 sm:w-auto")}
                 disabled={ctx.submitting()}
                 type="button"
                 onClick={() => requestVisibility(!isPublic())}

@@ -6,7 +6,7 @@ export function cn(...values: Array<string | undefined | null | false>) {
   return values.filter(Boolean).join(" ");
 }
 
-export const pageWrap = "mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8";
+export const pageWrap = "mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8";
 export const shellPanel =
   "rounded-[1.5rem] border border-(--page-border) bg-[color:var(--page-surface)] shadow-[0_18px_50px_var(--page-shadow)] backdrop-blur";
 export const shellMuted =
@@ -22,23 +22,29 @@ export const surfaceSoft = "bg-[color:var(--page-surface-soft)]";
 export const surfaceMuted = "bg-(--page-surface-muted)";
 export const fieldLabel = "grid gap-1.5 text-sm font-medium text-(--page-text-soft)";
 export const inputClass =
-  "h-10 w-full rounded-lg border border-(--page-border) bg-[color:var(--page-surface-soft)] px-3 text-sm text-(--page-text) shadow-sm outline-none transition placeholder:text-[color:var(--page-text-muted)] focus:border-[color:var(--accent)] focus:ring-2 focus:ring-[rgba(137,164,106,0.24)]";
+  "h-11 w-full rounded-lg border border-(--page-border) bg-[color:var(--page-surface-soft)] px-3 text-base text-(--page-text) shadow-sm outline-none transition placeholder:text-[color:var(--page-text-muted)] focus:border-[color:var(--accent)] focus:ring-2 focus:ring-[rgba(137,164,106,0.24)] sm:h-10 sm:text-sm";
 export const textareaClass =
-  "min-h-28 w-full rounded-lg border border-(--page-border) bg-[color:var(--page-surface-soft)] px-3 py-2 text-sm text-(--page-text) shadow-sm outline-none transition placeholder:text-[color:var(--page-text-muted)] focus:border-[color:var(--accent)] focus:ring-2 focus:ring-[rgba(137,164,106,0.24)]";
+  "min-h-28 w-full rounded-lg border border-(--page-border) bg-[color:var(--page-surface-soft)] px-3 py-3 text-base text-(--page-text) shadow-sm outline-none transition placeholder:text-[color:var(--page-text-muted)] focus:border-[color:var(--accent)] focus:ring-2 focus:ring-[rgba(137,164,106,0.24)] sm:py-2 sm:text-sm";
 export const selectClass =
-  "h-10 w-full rounded-lg border border-(--page-border) bg-[color:var(--page-surface-soft)] px-3 text-sm text-(--page-text) shadow-sm outline-none transition focus:border-[color:var(--accent)] focus:ring-2 focus:ring-[rgba(137,164,106,0.24)]";
+  "h-11 w-full rounded-lg border border-(--page-border) bg-[color:var(--page-surface-soft)] px-3 text-base text-(--page-text) shadow-sm outline-none transition focus:border-[color:var(--accent)] focus:ring-2 focus:ring-[rgba(137,164,106,0.24)] sm:h-10 sm:text-sm";
 export const checkboxClass = "h-4 w-4 rounded border-(--page-border) text-[color:var(--accent)] focus:ring-[rgba(137,164,106,0.24)]";
 export const buttonBase =
-  "inline-flex items-center justify-center rounded-lg text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50";
-export const buttonPrimary = cn(buttonBase, "h-10 px-4 bg-[color:var(--accent)] text-[color:var(--background)] hover:brightness-105");
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50 sm:min-h-10";
+export const buttonPrimary = cn(buttonBase, "bg-[color:var(--accent)] text-[color:var(--background)] hover:brightness-105");
 export const buttonSecondary = cn(
   buttonBase,
-  "h-10 px-4 border border-(--page-border) bg-(--page-surface-muted) text-(--page-text) hover:bg-[color:var(--page-surface-soft)]",
+  "border border-(--page-border) bg-(--page-surface-muted) text-(--page-text) hover:bg-[color:var(--page-surface-soft)]",
 );
-export const buttonGhost = cn(buttonBase, "h-10 px-3 text-(--page-text-soft) hover:bg-(--page-surface-muted) hover:text-(--page-text)");
-export const buttonDestructive = cn(buttonBase, "h-10 px-4 border border-[#6b3d35] bg-[rgba(107,61,53,0.24)] text-[#f1c3bc] hover:bg-[rgba(107,61,53,0.34)]");
+export const buttonGhost = cn(buttonBase, "px-3 text-(--page-text-soft) hover:bg-(--page-surface-muted) hover:text-(--page-text)");
+export const buttonDestructive = cn(buttonBase, "border border-[#6b3d35] bg-[rgba(107,61,53,0.24)] text-[#f1c3bc] hover:bg-[rgba(107,61,53,0.34)]");
 export const badge =
   "inline-flex items-center rounded-full border border-(--page-border) bg-(--page-surface-muted) px-3 py-1 text-xs font-medium text-(--page-text-soft)";
+export const modalOverlay =
+  "fixed inset-0 z-50 overflow-y-auto bg-[rgba(16,12,10,0.58)] p-3 backdrop-blur-sm sm:p-4";
+export const modalShell =
+  "mx-auto flex min-h-full w-full items-start justify-center py-[max(0.75rem,env(safe-area-inset-top))] sm:py-6";
+export const modalPanel =
+  "w-full max-h-[calc(100vh-1.5rem)] overflow-hidden sm:max-h-[calc(100vh-3rem)]";
 
 export const trackerKindPalette: Record<TrackerKind, string> = {
   balance: "#c7b3a3",

@@ -118,13 +118,13 @@ export function TrackerForm(props: {
           <span>Accent color</span>
           <div class="flex items-center gap-3 rounded-lg border border-(--page-border) bg-(--page-surface-soft) px-3 py-2 shadow-sm">
             <input
-              class="h-8 w-10 rounded-md border border-(--page-border) bg-(--page-surface-soft) p-1"
+              class="h-10 w-12 rounded-md border border-(--page-border) bg-(--page-surface-soft) p-1"
               type="color"
               value={props.form.color}
               onInput={(event) => props.onChange("color", event.currentTarget.value)}
             />
-            <span class={cn("text-sm", textMuted)}>{props.form.color}</span>
-            <span class="ml-auto inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.2em]" style={trackerKindBadgeStyle(props.form.kind)}>
+            <span class={cn("min-w-0 text-sm break-all", textMuted)}>{props.form.color}</span>
+            <span class="ml-auto inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.2em]" style={trackerKindBadgeStyle(props.form.kind)}>
               {trackerKindLabel(props.form.kind)}
             </span>
           </div>

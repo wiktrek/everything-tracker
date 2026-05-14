@@ -23,14 +23,14 @@ export function Topbar(props: { user: User | null; onLogout: () => void }) {
       <div
         class={cn(
           pageWrap,
-          "flex flex-wrap items-center justify-between gap-3 py-4",
+          "flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-4",
         )}
       >
-        <A href="/" class="flex items-center gap-3">
+        <A href="/" class="flex w-full items-center gap-3 sm:w-auto">
           <span class="flex h-10 w-10 items-center justify-center rounded-2xl border border-(--accent) bg-(--accent) text-sm font-semibold text-(--background) shadow-sm">
             ET
           </span>
-          <span class="grid leading-tight">
+          <span class="grid min-w-0 leading-tight">
             <span class="text-sm font-semibold tracking-tight text-(--page-text)">
               Everything Tracker
             </span>
@@ -41,7 +41,7 @@ export function Topbar(props: { user: User | null; onLogout: () => void }) {
         </A>
 
         <Show when={props.user}>
-          <nav class="flex flex-wrap items-center gap-2">
+          <nav class="flex w-full gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:justify-end sm:overflow-visible sm:pb-0">
             <A href="/" class={navClass("/")}>
               Trackers
             </A>

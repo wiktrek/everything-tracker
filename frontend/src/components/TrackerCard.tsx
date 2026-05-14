@@ -82,24 +82,24 @@ export function TrackerCard(props: {
             </Show>
           </p>
         </div>
-        <div class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <div class="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:justify-end sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
           <A
             href={`/trackers/${props.tracker.id}`}
-            class={cn(buttonGhost, "h-8 px-2 text-xs")}
+            class={cn(buttonGhost, "min-h-9 px-2 text-xs")}
           >
             Edit
           </A>
           <button
             type="button"
             onClick={props.onArchive}
-            class={cn(buttonGhost, "h-8 px-2 text-xs")}
+            class={cn(buttonGhost, "min-h-9 px-2 text-xs")}
           >
             Archive
           </button>
           <button
             type="button"
             onClick={props.onDelete}
-            class="h-8 rounded-md px-2 text-xs font-medium text-[#f1c3bc] transition hover:bg-[rgba(107,61,53,0.24)] hover:text-[#ffd7d1]"
+            class="min-h-9 rounded-md px-2 text-xs font-medium text-[#f1c3bc] transition hover:bg-[rgba(107,61,53,0.24)] hover:text-[#ffd7d1]"
           >
             Delete
           </button>
@@ -131,7 +131,7 @@ export function TrackerCard(props: {
 
         <div class="mt-3">
           <button
-            class={cn(buttonPrimary, "h-9 px-3")}
+            class={cn(buttonPrimary, "w-full justify-center px-3 sm:w-auto")}
             type="button"
             onClick={props.onOpenEntryMenu}
           >
@@ -139,9 +139,9 @@ export function TrackerCard(props: {
           </button>
         </div>
 
-        <div class="mt-3 flex items-center justify-between gap-2">
+        <div class="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
           <button
-            class={cn(buttonGhost, "h-8 px-2 text-xs")}
+            class={cn(buttonGhost, "min-h-9 justify-center px-2 text-xs sm:justify-start")}
             type="button"
             onClick={props.onToggleEntries}
           >
@@ -183,8 +183,8 @@ export function TrackerCard(props: {
                       <div class="grid gap-2">
                         <For each={group.entries}>
                           {(entry) => (
-                            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-(--page-border) bg-(--page-surface-soft) px-3 py-2">
-                              <div class="min-w-0">
+                            <div class="flex flex-col gap-3 rounded-lg border border-(--page-border) bg-(--page-surface-soft) px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                              <div class="min-w-0 flex-1">
                                 <p class="text-sm font-medium text-(--page-text)">
                                   {props.tracker.kind === "elapsed"
                                     ? "Event"
@@ -203,7 +203,7 @@ export function TrackerCard(props: {
                                 </p>
                               </div>
                               <button
-                                class="text-xs font-medium text-[#f1c3bc] transition hover:text-[#ffd7d1]"
+                                class="self-start text-xs font-medium text-[#f1c3bc] transition hover:text-[#ffd7d1] sm:self-auto"
                                 type="button"
                                 onClick={() => props.onDeleteEntry(entry.id)}
                               >
