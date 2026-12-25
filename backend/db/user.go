@@ -306,6 +306,9 @@ func ensureUsersTable(db *sql.DB) error {
 		return err
 	}
 
+	if _, err := db.Exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS integration_key BYTEA UNIQUE"); err != nil {
+		return err
+	}
 	if _, err := db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_scheme VARCHAR(16) NOT NULL DEFAULT 'bcrypt'`); err != nil {
 		return err
 	}
@@ -381,4 +384,15 @@ func migrateLegacyPlaintextPasswords(db *sql.DB) error {
 
 func isBcryptHash(password string) bool {
 	return strings.HasPrefix(password, "$2a$") || strings.HasPrefix(password, "$2b$") || strings.HasPrefix(password, "$2y$")
+}
+
+func (r *UserRepository) SetIntegrationKey(ctx context.Context, id int64, digest []byte) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE users SET integration_key = $1 WHERE id = $2", digest, id)
+	return err
+}
+
+func (r *UserRepository) IntegrationUser(ctx context.Context, digest []byte) (User, error) {
+	var user User
+	err := r.db.QueryRowContext(ctx, "SELECT id FROM users WHERE integration_key = $1", digest).Scan(&user.ID)
+	return user, err
 }

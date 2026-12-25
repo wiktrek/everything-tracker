@@ -2,7 +2,6 @@ import { createContext, useContext } from "solid-js";
 import type { JSX } from "solid-js";
 import type { Accessor } from "solid-js";
 import type {
-  ActivityItem,
   AuthFormState,
   EntryForm,
   JournalEntry,
@@ -22,7 +21,6 @@ export type AppContextValue = {
   user: Accessor<User | undefined>;
   isAuthenticated: Accessor<boolean>;
   trackers: Accessor<Tracker[]>;
-  activityItems: Accessor<ActivityItem[]>;
   journalEntries: Accessor<JournalEntry[]>;
   entryForms: Accessor<Record<number, EntryForm>>;
   entriesByTracker: Accessor<Record<number, TrackerEntry[]>>;
@@ -65,8 +63,7 @@ export type AppContextValue = {
     },
   ) => Promise<void>;
   applyPreset: (key: string) => void;
-  addEntry: (tracker: Tracker) => void;
-  loadActivity: (limit?: number) => Promise<void>;
+  addEntry: (tracker: Tracker, form?: EntryForm) => Promise<boolean>;
   loadJournalEntries: (limit?: number) => Promise<void>;
   addJournalEntry: (event: SubmitEvent) => Promise<void>;
   deleteJournalEntry: (entryId: number) => Promise<void>;

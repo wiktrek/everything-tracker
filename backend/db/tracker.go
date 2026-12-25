@@ -184,11 +184,11 @@ func ensureTrackerTables(db *sql.DB) error {
 		return err
 	}
 
-	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_tracker_entries_tracker_id ON tracker_entries(tracker_id)`); err != nil {
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_tracker_entries_history ON tracker_entries(tracker_id, occurred_at DESC, id DESC)`); err != nil {
 		return err
 	}
 
-	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_tracker_entries_user_id ON tracker_entries(user_id)`); err != nil {
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_tracker_entries_activity ON tracker_entries(user_id, occurred_at DESC, created_at DESC)`); err != nil {
 		return err
 	}
 
@@ -552,91 +552,24 @@ func scanTrackerRow(scanner interface {
 }
 
 func (r *TrackerRepository) CreateEntry(ctx context.Context, userID, trackerID int64, in CreateTrackerEntryInput) (TrackerEntry, error) {
-	tracker, err := r.GetByID(ctx, userID, trackerID)
-	if err != nil {
-		return TrackerEntry{}, err
-	}
-
 	occurredAt, effectiveDate, err := parseEntryDates(in.OccurredAt, in.EffectiveDate)
 	if err != nil {
 		return TrackerEntry{}, err
 	}
-
-	amount := 1.0
-	if tracker.DefaultAmount != nil {
-		amount = *tracker.DefaultAmount
-	}
-	if in.Amount != nil {
-		amount = *in.Amount
-	}
-	if tracker.Kind == TrackerKindElapsed && in.Amount == nil {
-		amount = 1
-	}
-
-	note := strings.TrimSpace(in.Note)
-	metadata := normalizeJSONBytes(in.Metadata)
-
-	var entryID int64
-	err = r.db.QueryRowContext(
-		ctx,
-		`INSERT INTO tracker_entries (tracker_id, user_id, amount, occurred_at, effective_date, note, metadata)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)
-		 RETURNING id`,
-		trackerID,
-		userID,
-		amount,
-		occurredAt,
-		effectiveDate,
-		note,
-		metadata,
-	).Scan(&entryID)
-	if err != nil {
-		return TrackerEntry{}, err
-	}
-
-	if _, err := r.db.ExecContext(ctx, `UPDATE trackers SET updated_at = CURRENT_TIMESTAMP WHERE id = $1`, trackerID); err != nil {
-		return TrackerEntry{}, err
-	}
-
-	return r.GetEntryByID(ctx, userID, trackerID, entryID)
-}
-
-func (r *TrackerRepository) GetEntryByID(ctx context.Context, userID, trackerID, entryID int64) (TrackerEntry, error) {
-	var entry TrackerEntry
-	var metadata []byte
-	var effectiveDate sql.NullTime
-
-	err := r.db.QueryRowContext(
-		ctx,
-		`SELECT e.id, e.tracker_id, e.user_id, e.amount, e.occurred_at, e.effective_date, e.note, e.metadata, e.created_at
-		 FROM tracker_entries e
-		 JOIN trackers t ON t.id = e.tracker_id
-		 WHERE e.id = $1 AND e.tracker_id = $2 AND e.user_id = $3 AND t.user_id = $3`,
-		entryID,
-		trackerID,
-		userID,
-	).Scan(
-		&entry.ID,
-		&entry.TrackerID,
-		&entry.UserID,
-		&entry.Amount,
-		&entry.OccurredAt,
-		&effectiveDate,
-		&entry.Note,
-		&metadata,
-		&entry.CreatedAt,
-	)
-	if err != nil {
-		return TrackerEntry{}, err
-	}
-
-	entry.Metadata = normalizeJSONBytes(metadata)
-	if effectiveDate.Valid {
-		t := effectiveDate.Time
-		entry.EffectiveDate = &t
-	}
-
-	return entry, nil
+	// The ownership check and timestamp update roll back if the insert fails.
+	return scanTrackerEntryRow(r.db.QueryRowContext(ctx, `
+ WITH owned AS (
+   UPDATE trackers SET updated_at = CURRENT_TIMESTAMP
+   WHERE id = $1 AND user_id = $2
+   RETURNING id, user_id, kind, default_amount
+ )
+ INSERT INTO tracker_entries (tracker_id, user_id, amount, occurred_at, effective_date, note, metadata)
+ SELECT id, user_id, COALESCE($3::double precision,
+   CASE WHEN kind = 'elapsed' THEN 1 ELSE default_amount END, 1),
+   $4, $5, $6, $7
+ FROM owned
+ RETURNING id, tracker_id, user_id, amount, occurred_at, effective_date, note, metadata, created_at`,
+		trackerID, userID, in.Amount, occurredAt, effectiveDate, strings.TrimSpace(in.Note), normalizeJSONBytes(in.Metadata)))
 }
 
 func (r *TrackerRepository) ListEntriesByTracker(ctx context.Context, userID, trackerID int64, limit int) ([]TrackerEntry, error) {

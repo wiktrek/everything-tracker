@@ -1,9 +1,9 @@
 import { A, useLocation } from "@solidjs/router";
 import { Show } from "solid-js";
 import type { User } from "../lib/types";
-import { buttonGhost, cn, pageWrap } from "./ui";
+import { cn, pageWrap } from "./ui";
 
-export function Topbar(props: { user: User | null; onLogout: () => void }) {
+export function Topbar(props: { user: User | null }) {
   const location = useLocation();
 
   const navClass = (path: string) => {
@@ -11,10 +11,10 @@ export function Topbar(props: { user: User | null; onLogout: () => void }) {
       location.pathname === path ||
       (path !== "/" && location.pathname.startsWith(path));
     return cn(
-      "rounded-full border px-3 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-[rgba(137,164,106,0.24)]",
+      "rounded-lg px-2.5 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-[rgba(137,164,106,0.24)]",
       active
-        ? "border-(--accent) bg-(--accent) text-(--background) shadow-sm"
-        : "border-(--page-border) bg-(--page-surface-muted) text-(--page-text-soft) hover:bg-(--page-surface-soft) hover:text-(--page-text)",
+        ? "bg-(--page-surface-muted) text-(--page-text)"
+        : "text-(--page-text-soft) hover:bg-(--page-surface-soft) hover:text-(--page-text)",
     );
   };
 
@@ -34,14 +34,11 @@ export function Topbar(props: { user: User | null; onLogout: () => void }) {
             <span class="text-sm font-semibold tracking-tight text-(--page-text)">
               Everything Tracker
             </span>
-            <span class="text-xs text-(--page-text-muted)">
-              A tracker-first workspace
-            </span>
           </span>
         </A>
 
         <Show when={props.user}>
-          <nav class="flex w-full gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:justify-end sm:overflow-visible sm:pb-0">
+          <nav class="flex w-full justify-between gap-0 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:justify-end sm:overflow-visible sm:pb-0">
             <A href="/" class={navClass("/")}>
               Trackers
             </A>
@@ -54,9 +51,6 @@ export function Topbar(props: { user: User | null; onLogout: () => void }) {
             <A href="/settings" class={navClass("/settings")}>
               Settings
             </A>
-            <button type="button" onClick={props.onLogout} class={buttonGhost}>
-              Sign out
-            </button>
           </nav>
         </Show>
       </div>

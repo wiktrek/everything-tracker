@@ -12,6 +12,9 @@ import (
 )
 
 func requireAuthenticatedUser(c *gin.Context, userDB *db.UserRepository) (db.User, bool) {
+	if user, ok := c.Get("integrationUser"); ok {
+		return user.(db.User), true
+	}
 	username, err := getAuthenticatedUsername(c)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"message": "login required"})

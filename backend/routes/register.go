@@ -7,6 +7,7 @@ import (
 
 func Register(r *gin.Engine, userDB *db.UserRepository, trackerDB *db.TrackerRepository, journalDB *db.JournalRepository, activityDB *db.ActivityRepository) {
 	registerHealthRoutes(r)
+	registerIntegrationRoutes(r, userDB)
 	registerSessionRoutes(r, userDB)
 	registerProfileRoutes(r, userDB, trackerDB)
 	registerTrackerRoutes(r, userDB, trackerDB)

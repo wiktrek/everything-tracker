@@ -70,7 +70,7 @@ func ensureJournalTable(db *sql.DB) error {
 		return err
 	}
 
-	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_journal_entries_user_occurred_at ON journal_entries(user_id, occurred_at DESC, created_at DESC)`); err != nil {
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_journal_entries_recent ON journal_entries(user_id, COALESCE(occurred_at, created_at) DESC, created_at DESC)`); err != nil {
 		return err
 	}
 
@@ -94,47 +94,14 @@ func (r *JournalRepository) Create(ctx context.Context, userID int64, in CreateJ
 		return JournalEntry{}, fmt.Errorf("occurred_at must be a valid datetime")
 	}
 
-	var id int64
-	err = r.db.QueryRowContext(
-		ctx,
-		`INSERT INTO journal_entries (user_id, entry_date, occurred_at, title, note)
-		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING id`,
-		userID,
-		occurredAt.Format("2006-01-02"),
-		occurredAt,
-		title,
-		note,
-	).Scan(&id)
-	if err != nil {
-		return JournalEntry{}, err
-	}
-
-	return r.GetByID(ctx, userID, id)
-}
-
-func (r *JournalRepository) GetByID(ctx context.Context, userID, journalEntryID int64) (JournalEntry, error) {
 	var entry JournalEntry
-	err := r.db.QueryRowContext(
-		ctx,
-		`SELECT id, user_id, COALESCE(occurred_at, created_at), title, note, created_at
-		 FROM journal_entries
-		 WHERE user_id = $1 AND id = $2`,
-		userID,
-		journalEntryID,
-	).Scan(
-		&entry.ID,
-		&entry.UserID,
-		&entry.OccurredAt,
-		&entry.Title,
-		&entry.Note,
-		&entry.CreatedAt,
-	)
-	if err != nil {
-		return JournalEntry{}, err
-	}
-
-	return entry, nil
+	err = r.db.QueryRowContext(ctx,
+		`INSERT INTO journal_entries (user_id, entry_date, occurred_at, title, note)
+ VALUES ($1,$2,$3,$4,$5)
+ RETURNING id, user_id, occurred_at, title, note, created_at`,
+		userID, occurredAt.Format("2006-01-02"), occurredAt, title, note,
+	).Scan(&entry.ID, &entry.UserID, &entry.OccurredAt, &entry.Title, &entry.Note, &entry.CreatedAt)
+	return entry, err
 }
 
 func (r *JournalRepository) ListByUser(ctx context.Context, userID int64, limit int) ([]JournalEntry, error) {

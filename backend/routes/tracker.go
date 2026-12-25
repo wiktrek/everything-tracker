@@ -73,7 +73,7 @@ func registerTrackerRoutes(r *gin.Engine, userDB *db.UserRepository, trackerDB *
 		return string(*kind)
 	}
 
-	r.GET("/api/trackers", func(c *gin.Context) {
+	r.GET("/api/trackers", integrationAuth(userDB), func(c *gin.Context) {
 		user, ok := requireAuthenticatedUser(c, userDB)
 		if !ok {
 			return
@@ -277,7 +277,7 @@ func registerTrackerRoutes(r *gin.Engine, userDB *db.UserRepository, trackerDB *
 		c.JSON(http.StatusOK, gin.H{"message": "tracker deleted"})
 	})
 
-	r.GET("/api/trackers/:id/entries", func(c *gin.Context) {
+	r.GET("/api/trackers/:id/entries", integrationAuth(userDB), func(c *gin.Context) {
 		user, ok := requireAuthenticatedUser(c, userDB)
 		if !ok {
 			return
@@ -304,12 +304,7 @@ func registerTrackerRoutes(r *gin.Engine, userDB *db.UserRepository, trackerDB *
 		c.JSON(http.StatusOK, gin.H{"entries": mapTrackerEntryResponses(entries)})
 	})
 
-	r.POST("/api/trackers/:id/entries", func(c *gin.Context) {
-		if !validateCSRF(c) {
-			c.JSON(http.StatusForbidden, gin.H{"message": "invalid CSRF token"})
-			return
-		}
-
+	r.POST("/api/trackers/:id/entries", integrationAuth(userDB), func(c *gin.Context) {
 		user, ok := requireAuthenticatedUser(c, userDB)
 		if !ok {
 			return
