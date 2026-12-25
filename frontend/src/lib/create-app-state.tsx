@@ -140,8 +140,6 @@ export function createAppState(): AppContextValue {
     sessionQuery,
     trackersQuery,
     publicProfileQuery,
-    loadActivity: actions.loadActivity,
-    loadJournalEntries: actions.loadJournalEntries,
   });
 
   return {
@@ -149,7 +147,6 @@ export function createAppState(): AppContextValue {
     user,
     isAuthenticated,
     trackers,
-    activityItems: stores.activityItems,
     journalEntries: stores.journalEntries,
     entryForms: stores.entryForms,
     entriesByTracker: stores.entriesByTracker,
@@ -175,7 +172,6 @@ export function createAppState(): AppContextValue {
     saveTracker: actions.saveTracker,
     applyPreset: actions.applyPreset,
     addEntry: actions.addEntry,
-    loadActivity: actions.loadActivity,
     loadJournalEntries: actions.loadJournalEntries,
     addJournalEntry: actions.addJournalEntry,
     deleteJournalEntry: actions.deleteJournalEntry,

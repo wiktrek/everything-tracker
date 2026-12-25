@@ -65,7 +65,7 @@ func (r *ActivityRepository) ListByUser(ctx context.Context, userID int64, limit
 		 feed.journal_entry_id,
 		 feed.tracker_entry_id
 		 FROM (
-			 SELECT
+			 (SELECT
 				 'tracker_entry' AS kind,
 				 e.occurred_at,
 				 e.created_at,
@@ -82,9 +82,9 @@ func (r *ActivityRepository) ListByUser(ctx context.Context, userID int64, limit
 				 e.id AS tracker_entry_id
 			 FROM tracker_entries e
 			 JOIN trackers t ON t.id = e.tracker_id
-			 WHERE e.user_id = $1
+			 WHERE e.user_id = $1 ORDER BY e.occurred_at DESC, e.created_at DESC LIMIT $2)
 			 UNION ALL
-			 SELECT
+			 (SELECT
 				 'journal_entry' AS kind,
 				 COALESCE(j.occurred_at, j.created_at) AS occurred_at,
 				 j.created_at,
@@ -100,7 +100,7 @@ func (r *ActivityRepository) ListByUser(ctx context.Context, userID int64, limit
 				 j.id AS journal_entry_id,
 				 NULL::BIGINT AS tracker_entry_id
 			 FROM journal_entries j
-			 WHERE j.user_id = $1
+			 WHERE j.user_id = $1 ORDER BY COALESCE(j.occurred_at, j.created_at) DESC, j.created_at DESC LIMIT $2)
 		 ) AS feed
 		 ORDER BY feed.occurred_at DESC, feed.created_at DESC
 		 LIMIT $2`,

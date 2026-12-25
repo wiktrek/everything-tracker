@@ -3,7 +3,6 @@ import type { Setter } from "solid-js";
 import type { SetStoreFunction } from "solid-js/store";
 import { getErrorMessage, readCookie } from "../../server/api";
 import {
-  activityQueryOptions,
   journalEntriesQueryOptions,
   trackerEntriesQueryOptions,
 } from "../../server/queries";
@@ -16,7 +15,6 @@ import {
   resolveTrackerUnit,
 } from "../trackers";
 import type {
-  ActivityItem,
   AuthFormState,
   EntryForm,
   JournalEntry,
@@ -53,8 +51,8 @@ type Stores = {
   setEntryForms: Setter<Record<number, EntryForm>>;
   journalForm: JournalForm;
   setJournalForm: SetStoreFunction<JournalForm>;
+  entriesByTracker: () => Record<number, TrackerEntry[]>;
   setEntriesByTracker: Setter<Record<number, TrackerEntry[]>>;
-  setActivityItems: Setter<ActivityItem[]>;
   setJournalEntries: Setter<JournalEntry[]>;
   setPublicUsername: Setter<string | null>;
 };
@@ -162,13 +160,8 @@ export function createAppActions(args: {
     }
   }
 
-  async function loadActivity(limit = 12) {
-    try {
-      const data = await queryClient.fetchQuery(activityQueryOptions(limit));
-      stores.setActivityItems(data.items);
-    } catch (error) {
-      stores.setStatus(getErrorMessage(error));
-    }
+  function refreshActivity() {
+    return queryClient.invalidateQueries({ queryKey: ["activity"] });
   }
 
   async function loadJournalEntries(limit = 30) {
@@ -221,7 +214,6 @@ export function createAppActions(args: {
       } satisfies SessionResponse);
       queryClient.setQueryData(["trackers", false], { trackers: [] });
       stores.setEntriesByTracker({});
-      stores.setActivityItems([]);
       stores.setJournalEntries([]);
       stores.setEntryForms({});
       navigate("/");
@@ -254,8 +246,7 @@ export function createAppActions(args: {
             : parseNumber(stores.trackerForm.targetValue, 0),
         color: stores.trackerForm.color,
       });
-      await refreshTrackers();
-      await loadActivity();
+      await Promise.all([refreshTrackers(), refreshActivity()]);
       navigate("/");
       stores.setTrackerForm({ ...stores.defaultTrackerForm });
       stores.setStatus("Tracker created.");
@@ -273,28 +264,31 @@ export function createAppActions(args: {
     try {
       await mutations.updateTrackerMutation.mutateAsync({ trackerId, payload });
       await queryClient.invalidateQueries({ queryKey: ["tracker", trackerId] });
-      await refreshTrackers();
-      await loadActivity();
+      await Promise.all([refreshTrackers(), refreshActivity()]);
       stores.setStatus("Tracker settings saved.");
     } catch (error) {
       stores.setStatus(getErrorMessage(error));
     }
   }
 
-  async function addEntry(tracker: Tracker) {
+  async function addEntry(tracker: Tracker, form?: EntryForm) {
     stores.setStatus("");
 
     try {
       await mutations.addEntryMutation.mutateAsync({
         tracker,
-        form: stores.entryForms()[tracker.id] ?? defaultEntryForm(tracker),
+        form: form ?? stores.entryForms()[tracker.id] ?? defaultEntryForm(tracker),
       });
-      await refreshTrackers();
-      await loadEntries(tracker.id);
-      await loadActivity();
+      await Promise.all([
+        refreshTrackers(),
+        refreshActivity(),
+        stores.entriesByTracker()[tracker.id] && loadEntries(tracker.id),
+      ]);
       stores.setStatus("Entry saved.");
+      return true;
     } catch (error) {
       stores.setStatus(getErrorMessage(error));
+      return false;
     }
   }
 
@@ -306,8 +300,7 @@ export function createAppActions(args: {
       await mutations.createJournalEntryMutation.mutateAsync(
         stores.journalForm,
       );
-      await loadActivity();
-      await loadJournalEntries();
+      await Promise.all([refreshActivity(), loadJournalEntries()]);
       stores.setJournalForm(createJournalFormState());
       stores.setStatus("Journal entry saved.");
     } catch (error) {
@@ -320,8 +313,7 @@ export function createAppActions(args: {
 
     try {
       await mutations.deleteJournalEntryMutation.mutateAsync(entryId);
-      await loadActivity();
-      await loadJournalEntries();
+      await Promise.all([refreshActivity(), loadJournalEntries()]);
       stores.setStatus("Journal entry deleted.");
     } catch (error) {
       stores.setStatus(getErrorMessage(error));
@@ -333,8 +325,7 @@ export function createAppActions(args: {
 
     try {
       await mutations.archiveTrackerMutation.mutateAsync(trackerId);
-      await refreshTrackers();
-      await loadActivity();
+      await Promise.all([refreshTrackers(), refreshActivity()]);
       stores.setStatus("Tracker archived.");
     } catch (error) {
       stores.setStatus(getErrorMessage(error));
@@ -346,8 +337,7 @@ export function createAppActions(args: {
 
     try {
       await mutations.deleteTrackerMutation.mutateAsync(trackerId);
-      await refreshTrackers();
-      await loadActivity();
+      await Promise.all([refreshTrackers(), refreshActivity()]);
       stores.setEntriesByTracker((current) => {
         const next = { ...current };
         delete next[trackerId];
@@ -364,9 +354,7 @@ export function createAppActions(args: {
 
     try {
       await mutations.deleteEntryMutation.mutateAsync({ trackerId, entryId });
-      await refreshTrackers();
-      await loadEntries(trackerId);
-      await loadActivity();
+      await Promise.all([refreshTrackers(), loadEntries(trackerId), refreshActivity()]);
       stores.setStatus("Entry removed.");
     } catch (error) {
       stores.setStatus(getErrorMessage(error));
@@ -505,7 +493,6 @@ export function createAppActions(args: {
     updateEntryForm,
     loadPublicProfile,
     loadEntries,
-    loadActivity,
     loadJournalEntries,
     addJournalEntry,
     deleteJournalEntry,

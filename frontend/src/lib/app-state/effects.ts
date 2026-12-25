@@ -22,8 +22,6 @@ export function registerAppStateEffects(args: {
   sessionQuery: QueryLike;
   trackersQuery: QueryLike;
   publicProfileQuery: QueryLike;
-  loadJournalEntries: (limit?: number) => Promise<void>;
-  loadActivity: (limit?: number) => Promise<void>;
 }) {
   const {
     stores,
@@ -33,8 +31,6 @@ export function registerAppStateEffects(args: {
     sessionQuery,
     trackersQuery,
     publicProfileQuery,
-    loadJournalEntries,
-    loadActivity,
   } = args;
 
   onMount(() => {
@@ -75,20 +71,12 @@ export function registerAppStateEffects(args: {
   createEffect(() => {
     if (!isAuthenticated()) {
       stores.setEntriesByTracker({});
-      stores.setActivityItems([]);
       stores.setJournalEntries([]);
       stores.setEntryForms({});
       return;
     }
 
     stores.setEntryForms((current) => syncEntryForms(trackers(), current));
-  });
-
-  createEffect(() => {
-    if (isAuthenticated()) {
-      void loadActivity();
-      void loadJournalEntries();
-    }
   });
 
   createEffect(() => {

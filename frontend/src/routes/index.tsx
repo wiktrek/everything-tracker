@@ -18,11 +18,10 @@ export default function HomeRoute() {
     <Show
       when={ctx.isAuthenticated() && user()}
       fallback={
-        <section class="mx-auto mt-8 grid w-full max-w-xl gap-6">
+        <section class="mx-auto mt-8 grid w-full max-w-md gap-6">
           <div class={shellPanel}>
             <div class="flex items-baseline justify-between gap-3 border-b border-(--page-border) p-5">
               <div>
-                <p class={sectionKicker}>Account</p>
                 <h2 class="mt-1 text-lg font-semibold tracking-tight text-(--page-text)">
                   {ctx.authMode() === "register" ? "Create account" : "Sign in"}
                 </h2>
@@ -46,10 +45,6 @@ export default function HomeRoute() {
             </div>
 
             <form class="grid gap-4 p-5" onSubmit={ctx.submitAuthForm}>
-              <p class={cn("text-sm", textSoft)}>
-                Sign in to add entries, adjust tracker settings, and keep
-                important values in one place.
-              </p>
               <label class="grid gap-1.5 text-sm font-medium text-(--page-text-soft)">
                 <span>Username</span>
                 <Input
@@ -85,7 +80,7 @@ export default function HomeRoute() {
                   onInput={(event) =>
                     ctx.setAuthForm("password", event.currentTarget.value)
                   }
-                  placeholder="Use your real password"
+                  placeholder="Password"
                   required
                 />
               </label>
@@ -98,30 +93,20 @@ export default function HomeRoute() {
         </section>
       }
     >
-      {(currentUser) => (
-        <Dashboard
-          user={currentUser()}
-          trackers={ctx.trackers()}
-          activityItems={ctx.activityItems()}
-          journalEntries={ctx.journalEntries()}
-          entryForms={ctx.entryForms()}
-          entriesByTracker={ctx.entriesByTracker()}
-          submitting={ctx.submitting()}
-          tick={ctx.tick()}
-          onFormChange={ctx.updateEntryForm}
-          onAddEntry={ctx.addEntry}
-          onArchive={ctx.archiveTracker}
-          onDelete={ctx.deleteTracker}
-          onLoadActivity={ctx.loadActivity}
-          onLoadEntries={ctx.loadEntries}
-          onDeleteEntry={ctx.deleteEntry}
-          onLoadJournalEntries={ctx.loadJournalEntries}
-          trackerForm={ctx.trackerForm}
-          onTrackerFormChange={ctx.setTrackerForm}
-          onCreateTracker={ctx.createTracker}
-          onApplyPreset={ctx.applyPreset}
-        />
-      )}
+      <Dashboard
+        trackers={ctx.trackers()}
+        userId={ctx.user()!.id}
+        entryForms={ctx.entryForms()}
+        entriesByTracker={ctx.entriesByTracker()}
+        submitting={ctx.submitting()}
+        tick={ctx.tick()}
+        onFormChange={ctx.updateEntryForm}
+        onAddEntry={ctx.addEntry}
+        onArchive={ctx.archiveTracker}
+        onDelete={ctx.deleteTracker}
+        onLoadEntries={ctx.loadEntries}
+        onDeleteEntry={ctx.deleteEntry}
+      />
     </Show>
   );
 }

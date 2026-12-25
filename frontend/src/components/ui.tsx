@@ -8,9 +8,9 @@ export function cn(...values: Array<string | undefined | null | false>) {
 
 export const pageWrap = "mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8";
 export const shellPanel =
-  "rounded-[1.5rem] border border-(--page-border) bg-[color:var(--page-surface)] shadow-[0_18px_50px_var(--page-shadow)] backdrop-blur";
+  "rounded-xl border border-(--page-border) bg-[color:var(--page-surface)] shadow-sm";
 export const shellMuted =
-  "rounded-[1.5rem] border border-[color:var(--page-border-soft)] bg-[color:var(--page-surface-strong)] shadow-[0_10px_30px_var(--page-shadow)] backdrop-blur";
+  "rounded-xl border border-[color:var(--page-border-soft)] bg-[color:var(--page-surface-strong)] shadow-sm";
 export const sectionKicker = "text-xs uppercase tracking-[0.24em] text-[color:var(--page-text-muted)]";
 export const pageTitle = "text-2xl font-semibold tracking-tight text-(--page-text) sm:text-3xl";
 export const pageLead = "mt-3 max-w-2xl text-sm leading-6 text-(--page-text-soft)";

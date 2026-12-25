@@ -4,19 +4,11 @@ import type { Tracker, TrackerEntry } from "../lib/types";
 import {
   formatDate,
   formatDateTime,
-  formatIncreasePeriod,
   formatValue,
   toLocalDateKey,
 } from "../lib/format";
 import { renderSummary } from "../lib/render";
-import {
-  buttonGhost,
-  buttonPrimary,
-  cn,
-  textMuted,
-  trackerKindBadgeStyle,
-  trackerKindLabel,
-} from "./ui";
+import { buttonGhost, buttonPrimary, cn, textMuted } from "./ui";
 
 export function TrackerCard(props: {
   tracker: Tracker;
@@ -24,6 +16,8 @@ export function TrackerCard(props: {
   entries?: TrackerEntry[];
   entriesOpen: boolean;
   entriesLoading: boolean;
+  submitting: boolean;
+  onQuickLog: () => void;
   onOpenEntryMenu: () => void;
   onArchive: () => void;
   onDelete: () => void;
@@ -51,110 +45,80 @@ export function TrackerCard(props: {
 
   const loadedEntryCount = createMemo(() => (props.entries ?? []).length);
   return (
-    <article class="group relative overflow-hidden rounded-3xl border border-(--page-border) bg-(--page-surface) shadow-[0_18px_40px_var(--page-shadow)] transition-transform hover:-translate-y-0.5 hover:border-(--page-border-soft)">
-      <div
-        class="absolute inset-x-0 top-0 h-1"
-        style={{ "background-color": props.tracker.color }}
-      />
-      <div class="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5">
+    <article class="p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
-          <h3 class="truncate text-base font-medium leading-tight text-(--page-text)">
-            {props.tracker.name}
-          </h3>
-          <p class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-(--page-text-muted)">
+          <h2 class="flex items-center gap-2 font-semibold">
             <span
-              class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.2em]"
-              style={trackerKindBadgeStyle(props.tracker.kind)}
+              class="size-2.5 shrink-0 rounded-full"
+              style={{ background: props.tracker.color }}
+            />
+            <A
+              class="break-all hover:underline"
+              href={`/trackers/${props.tracker.id}`}
             >
-              {trackerKindLabel(props.tracker.kind)}
-            </span>
-            <span>·</span>
-            <span>{props.tracker.summary.event_count} entries</span>
+              {props.tracker.name}
+            </A>
+          </h2>
+          <p class="mt-1 text-sm tabular-nums">
+            {renderSummary(props.tracker, props.tick)}
             <Show when={props.tracker.target_value != null}>
-              <span>·</span>
-              <span>
-                target{" "}
-                {formatValue(
-                  props.tracker.target_value ?? 0,
-                  props.tracker.unit,
-                )}
-              </span>
+              {" "}
+              / {formatValue(props.tracker.target_value!, props.tracker.unit)}
             </Show>
           </p>
         </div>
-        <div class="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:justify-end sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-          <A
-            href={`/trackers/${props.tracker.id}`}
-            class={cn(buttonGhost, "min-h-9 px-2 text-xs")}
-          >
-            Edit
-          </A>
+        <div class="flex flex-wrap items-center gap-1">
           <button
-            type="button"
-            onClick={props.onArchive}
-            class={cn(buttonGhost, "min-h-9 px-2 text-xs")}
+            class={buttonGhost}
+            aria-expanded={props.entriesOpen}
+            onClick={props.onToggleEntries}
           >
-            Archive
+            {props.entriesOpen ? "Close" : "History"} (
+            {props.tracker.summary.event_count})
+          </button>
+          <button class={buttonGhost} onClick={props.onOpenEntryMenu}>
+            Custom
           </button>
           <button
-            type="button"
-            onClick={props.onDelete}
-            class="min-h-9 rounded-md px-2 text-xs font-medium text-[#f1c3bc] transition hover:bg-[rgba(107,61,53,0.24)] hover:text-[#ffd7d1]"
+            class={buttonPrimary}
+            disabled={props.submitting}
+            onClick={props.onQuickLog}
           >
-            Delete
+            {props.tracker.kind === "elapsed"
+              ? "Mark now"
+              : "Log " +
+                formatValue(
+                  props.tracker.default_amount ?? 1,
+                  props.tracker.unit,
+                )}
           </button>
         </div>
       </div>
-
-      <div class="border-t border-(--page-border) px-4 py-4 sm:px-5">
-        <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-(--page-text-muted)">
-          <div class="inline-flex items-center gap-2">
-            <span
-              class="h-2.5 w-2.5 rounded-full"
-              style={{ "background-color": props.tracker.color }}
-            />
-            <span>
-              current{" "}
-              <span class="font-medium text-(--page-text)">
-                {renderSummary(props.tracker, props.tick)}
-              </span>
-            </span>
+      <div>
+        <Show when={props.entriesOpen}>
+          <div class="mt-3 flex flex-wrap items-center border-t border-(--page-border) pt-3">
+            <A href={`/trackers/${props.tracker.id}`} class={buttonGhost}>
+              Edit
+            </A>
+            <button class={buttonGhost} onClick={props.onArchive}>
+              Archive
+            </button>
+            <button class={buttonGhost} onClick={() => { if (confirm("Delete this tracker and all its entries?")) props.onDelete() }}>
+              Delete tracker
+            </button>
           </div>
-          <Show when={props.tracker.increase_amount > 0}>
-            <span>·</span>
-            <span>
-              +{formatValue(props.tracker.increase_amount, props.tracker.unit)}{" "}
-              / {formatIncreasePeriod(props.tracker.increase_period)}
-            </span>
-          </Show>
-        </div>
-
-        <div class="mt-3">
-          <button
-            class={cn(buttonPrimary, "w-full justify-center px-3 sm:w-auto")}
-            type="button"
-            onClick={props.onOpenEntryMenu}
+          <Show
+            when={
+              loadedEntryCount() < props.tracker.summary.event_count &&
+              !props.entriesLoading
+            }
           >
-            {props.tracker.kind === "elapsed" ? "Mark event" : "Add entry"}
-          </button>
-        </div>
-
-        <div class="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <button
-            class={cn(buttonGhost, "min-h-9 justify-center px-2 text-xs sm:justify-start")}
-            type="button"
-            onClick={props.onToggleEntries}
-          >
-            {props.entriesOpen ? "Hide entries" : "Open entries"}
-          </button>
-          <Show when={props.tracker.summary.event_count > loadedEntryCount()}>
-            <p class={cn("text-[11px]", textMuted)}>
-              Showing recent {loadedEntryCount()} of{" "}
-              {props.tracker.summary.event_count}
+            <p class={textMuted}>
+              Showing the latest {loadedEntryCount()} entries
             </p>
           </Show>
-        </div>
-
+        </Show>
         <Show when={props.entriesOpen}>
           <Show
             when={!props.entriesLoading}

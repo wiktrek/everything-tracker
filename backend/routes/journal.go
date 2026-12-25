@@ -5,19 +5,20 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/wiktrek/tracker/db"
 )
 
 type createJournalEntryRequest struct {
-	OccurredAt string `json:"occurred_at" binding:"required"`
+	OccurredAt string `json:"occurred_at"`
 	Title      string `json:"title"`
 	Note       string `json:"note" binding:"required"`
 }
 
 func registerJournalRoutes(r *gin.Engine, userDB *db.UserRepository, journalDB *db.JournalRepository) {
-	r.GET("/api/journal", func(c *gin.Context) {
+	r.GET("/api/journal", integrationAuth(userDB), func(c *gin.Context) {
 		user, ok := requireAuthenticatedUser(c, userDB)
 		if !ok {
 			return
@@ -39,12 +40,7 @@ func registerJournalRoutes(r *gin.Engine, userDB *db.UserRepository, journalDB *
 		c.JSON(http.StatusOK, gin.H{"entries": mapJournalEntryResponses(entries)})
 	})
 
-	r.POST("/api/journal", func(c *gin.Context) {
-		if !validateCSRF(c) {
-			c.JSON(http.StatusForbidden, gin.H{"message": "invalid CSRF token"})
-			return
-		}
-
+	r.POST("/api/journal", integrationAuth(userDB), func(c *gin.Context) {
 		user, ok := requireAuthenticatedUser(c, userDB)
 		if !ok {
 			return
@@ -56,6 +52,9 @@ func registerJournalRoutes(r *gin.Engine, userDB *db.UserRepository, journalDB *
 			return
 		}
 
+		if req.OccurredAt == "" {
+			req.OccurredAt = time.Now().UTC().Format(time.RFC3339)
+		}
 		entry, err := journalDB.Create(c.Request.Context(), user.ID, db.CreateJournalEntryInput{
 			OccurredAt: req.OccurredAt,
 			Title:      req.Title,
